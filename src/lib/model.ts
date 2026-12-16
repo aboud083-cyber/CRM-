@@ -1,0 +1,169 @@
+export type Kind = "Contacts" | "Organisations" | "Dossiers" | "Tâches";
+export type Row = {
+  id: string;
+  name: string;
+  kind: Kind;
+  owner: string;
+  created: string;
+  link?: string;
+  due?: string;
+  email?: string;
+  phone?: string;
+  tag?: string;
+  amount?: number;
+  stage?: number;
+  high?: boolean;
+  blocked?: boolean;
+  done?: boolean;
+  archived?: boolean;
+  history: { date: string; text: string; type: string }[];
+};
+export type Space = {
+  name: string;
+  zone: string;
+  currency: string;
+  stages: string[];
+  rows: Row[];
+  weights: number[];
+  rule: string;
+};
+export const templates = {
+  Conseil: ["Découverte", "Proposition", "Signé", "Perdu"],
+  Commerce: ["Demande", "Devis", "Commandé", "Abandonné"],
+  Maintenance: ["Reçu", "Planifié", "Intervention", "Résolu", "Annulé"],
+  Vierge: ["Ouvert", "Réussi", "Échoué"],
+};
+export function blank(
+  name: string,
+  model: keyof typeof templates = "Vierge",
+): Space {
+  return {
+    name,
+    zone: "Europe/Paris",
+    currency: "EUR",
+    stages: [...templates[model]],
+    rows: [],
+    weights: [40, 25, 20, 15],
+    rule: "",
+  };
+}
+export function today(zone: string) {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(
+    new Date(),
+  );
+}
+export function shift(day: string, n: number) {
+  return new Date(Date.parse(day) + 86400000 * n).toISOString().slice(0, 10);
+}
+export function summary(s: Space, d: string) {
+  const rows = s.rows.filter((r) => !r.archived);
+  const tasks = rows
+    .filter((r) => r.kind === "Tâches" && !r.done)
+    .sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
+  const open = rows.filter(
+    (r) => r.kind === "Dossiers" && (r.stage ?? 0) < s.stages.length - 2,
+  );
+  const overdue = tasks.filter((t) => t.due && t.due < d);
+  const due = tasks.filter((t) => t.due === d);
+  const missing = open.filter(
+    (r) => !tasks.some((t) => t.link === r.id && t.due),
+  );
+  function priority(r: Row) {
+    const last =
+      r.history
+        .find((h) => ["Appel", "Message", "Rendez-vous"].includes(h.type))
+        ?.date.slice(0, 10) || r.created;
+    const flags = [
+      overdue.some((t) => t.link === r.id),
+      r.due && r.due >= d && r.due <= shift(d, 7),
+      last <= shift(d, -14),
+      r.high,
+    ];
+    const reasons = [
+      "Tâche en retard",
+      "Échéance proche",
+      "Sans échange depuis 14 j",
+      "Priorité haute",
+    ].flatMap((label, i) => (flags[i] ? [label + " +" + s.weights[i]] : []));
+    return {
+      reasons,
+      score: Math.min(
+        100,
+        s.weights.reduce((n, w, i) => n + (flags[i] ? w : 0), 0),
+      ),
+    };
+  }
+  const ranked = open
+    .map((r) => ({ r, ...priority(r) }))
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        (a.r.due || "z").localeCompare(b.r.due || "z") ||
+        a.r.id.localeCompare(b.r.id),
+    );
+  return { rows, tasks, open, overdue, due, missing, ranked };
+}
+export function demo() {
+  const s = blank("Atelier Horizon", "Conseil"),
+    d = today(s.zone);
+  const names = [
+    "Camille Laurent",
+    "Hugo Martin",
+    "Inès Robert",
+    "Louis Petit",
+    "Sarah Moreau",
+    "Nora Simon",
+  ];
+  const projects = [
+    "Refonte du site web",
+    "Stratégie de marque",
+    "Audit de performance",
+    "Identité visuelle",
+    "Accompagnement annuel",
+    "Campagne de lancement",
+  ];
+  const actions = [
+    "Relancer le devis",
+    "Confirmer le rendez-vous",
+    "Envoyer la proposition",
+    "Préparer le compte rendu",
+    "Planifier un appel",
+  ];
+  names.forEach((name, i) => {
+    const base = {
+      owner: i % 3 === 1 ? "Léa Bernard" : "Alex Dubois",
+      created: shift(d, -18),
+      history: [],
+    };
+    s.rows.push(
+      {
+        ...base,
+        id: "c" + i,
+        kind: "Contacts",
+        name,
+        email: "contact" + i + "@example.com",
+      },
+      {
+        ...base,
+        id: "p" + i,
+        kind: "Dossiers",
+        name: projects[i],
+        stage: i % 2,
+        link: "c" + i,
+        amount: 1500 + i * 500,
+        high: i === 0,
+        due: shift(d, 3 + i * 2),
+      },
+    );
+    if (actions[i])
+      s.rows.push({
+        ...base,
+        id: "t" + i,
+        kind: "Tâches",
+        name: actions[i],
+        link: "p" + i,
+        due: shift(d, Math.min(0, i - 2)),
+      });
+  });
+  return [s, blank("Studio Rivage", "Commerce")];
+}

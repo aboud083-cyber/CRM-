@@ -1,0 +1,934 @@
+import { useState, useEffect, type FormEvent } from "react";
+import {
+  Waves,
+  LayoutDashboard,
+  Users,
+  Building2,
+  Folder,
+  SquareCheckBig,
+  Settings,
+  Plus,
+  Clock3,
+  CalendarDays,
+  ArrowUpRight,
+  Search,
+  X,
+  Check,
+  ChevronRight,
+  Menu,
+  Download,
+  Upload,
+  ChevronDown,
+  ChartNoAxesColumn,
+} from "lucide-react";
+import Papa from "papaparse";
+import {
+  blank,
+  templates,
+  today,
+  summary,
+  type Row,
+  type Space,
+  type Kind,
+} from "./lib/model";
+const kinds: Kind[] = ["Contacts", "Organisations", "Dossiers", "Tâches"];
+const singular = ["contact", "organisation", "dossier", "tâche"];
+const pages = ["Aujourd’hui", ...kinds, "Paramètres"];
+const icons = [
+  LayoutDashboard,
+  Users,
+  Building2,
+  Folder,
+  SquareCheckBig,
+  Settings,
+];
+const date = (d: string, full = false) =>
+  new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: full ? "long" : "short",
+    ...(full ? { weekday: "long", year: "numeric" } : {}),
+  });
+const id = () => crypto.randomUUID();
+const norm = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+export default function App({
+  spaces,
+  save,
+  logout,
+}: {
+  spaces: Space[];
+  save: (v: Space[]) => Promise<void>;
+  logout?: () => void;
+}) {
+  const [index, I] = useState(0),
+    [page, P] = useState(0),
+    [filter, F] = useState(""),
+    [search, Q] = useState(""),
+    [edit, E] = useState<Row>(),
+    [detail, V] = useState(""),
+    [menu, B] = useState(false),
+    [modal, A] = useState(""),
+    [error, H] = useState(""),
+    [pending, W] = useState(false),
+    [board, K] = useState(false),
+    [owner, O] = useState(""),
+    [stage, G] = useState(""),
+    [csv, C] = useState<string[][]>([]),
+    [report, J] = useState(""),
+    [tick, T] = useState(0);
+  const s = spaces[index],
+    d = today(s.zone),
+    { rows, tasks, open, overdue, due, missing, ranked } = summary(s, d);
+  useEffect(() => {
+    const timer = setInterval(() => T(tick + 1), 60000);
+    return () => clearInterval(timer);
+  }, [tick]);
+  const lookup = new Map(s.rows.map((r) => [r.id, r]));
+  const by = (key?: string) => (key ? lookup.get(key) : undefined);
+  const active = by(detail);
+  const kind = kinds[page - 1];
+  const editing = edit && kinds.indexOf(edit.kind);
+  function close() {
+    E(undefined);
+    V("");
+    A("");
+    H("");
+    C([]);
+  }
+  function go(p: number, f = "") {
+    L(50);
+    close();
+    P(p);
+    F(f);
+    Q("");
+    B(false);
+    O("");
+    G("");
+    J("");
+  }
+  function add(k: Kind, link?: string) {
+    close();
+    E({
+      id: id(),
+      kind: k,
+      name: "",
+      owner: "Moi",
+      created: d,
+      link,
+      history: [],
+      stage: k === "Dossiers" ? 0 : undefined,
+      due: k === "Tâches" ? d : undefined,
+    });
+  }
+  async function commit(next: Space, after = close, newSpace = false) {
+    if (pending) return;
+    W(true);
+    H("");
+    try {
+      await save(
+        newSpace
+          ? [...spaces, next]
+          : spaces.map((v, i) => (i === index ? next : v)),
+      );
+      after();
+    } catch (e) {
+      H(String(e));
+    } finally {
+      W(false);
+    }
+  }
+  function update(row: Row, text: string, type = "Modification") {
+    const old = by(row.id),
+      moved = row.kind === "Dossiers" && old?.stage !== row.stage;
+    const event = {
+      type,
+      text: moved ? text + " · " + s.stages[row.stage!] : text,
+      date:
+        d + " " + new Date().toLocaleTimeString("fr-FR", { timeZone: s.zone }),
+    };
+    const next = { ...row, history: [event, ...row.history] };
+    const list = old
+      ? s.rows.map((r) => (r.id === row.id ? next : r))
+      : [next, ...s.rows];
+    if (moved && s.rule && row.stage! < s.stages.length - 2)
+      list.unshift({
+        id: id(),
+        kind: "Tâches",
+        name: s.rule,
+        owner: row.owner,
+        link: row.id,
+        created: d,
+        due: d,
+        history: [],
+      });
+    return commit({ ...s, rows: list });
+  }
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget),
+      v = (n: string) => String(form.get(n) || "").trim();
+    if (!v("name")) return H("Le nom est obligatoire.");
+    if (modal === "space")
+      return commit(
+        blank(v("name"), v("model") as keyof typeof templates),
+        () => {
+          I(spaces.length);
+          go(0);
+        },
+        true,
+      );
+    if (edit) {
+      const r = {
+        ...edit,
+        name: v("name"),
+        owner: v("owner") || "Moi",
+        tag: v("tag"),
+        email: v("email"),
+        phone: v("phone"),
+        blocked: !!v("blocked"),
+        high: !!v("high"),
+        due: v("due"),
+        link: v("link"),
+        amount: v("amount") ? Number(v("amount")) : undefined,
+        stage: editing === 2 ? Number(v("stage")) : undefined,
+      };
+      return update(r, by(r.id) ? "Fiche modifiée" : "Création");
+    }
+    const stages = s.stages.map((_, i) => v("stage" + i));
+    if (stages.includes("") || new Set(stages).size !== stages.length)
+      return H("Chaque étape doit avoir un nom distinct.");
+    commit(
+      {
+        ...s,
+        stages,
+        name: v("name"),
+        zone: v("zone"),
+        currency: v("currency"),
+        rule: v("rule"),
+        weights: s.weights.map((_, i) => Number(v("w" + i))),
+      },
+      () => go(0),
+    );
+  }
+  const groups: Record<string, Row[]> = {
+    "En retard": overdue,
+    "Pour aujourd’hui": due,
+    "Sans prochaine action": missing,
+    "Dossiers ouverts": open,
+    "À traiter": [...overdue, ...due],
+    Archives: s.rows.filter((r) => r.kind === kind && r.archived),
+  };
+  const [limit, L] = useState(50);
+  const visible = (
+    filter ? groups[filter] : rows.filter((r) => r.kind === kind)
+  ).filter(
+    (r) =>
+      (!owner || r.owner === owner) &&
+      (!stage || String(r.stage) === stage) &&
+      norm(
+        [r.name, r.email, r.phone, r.tag, r.owner, by(r.link)?.name].join(" "),
+      ).includes(norm(search)),
+  );
+  function show(r: Row) {
+    close();
+    V(r.id);
+  }
+  function line(r: Row) {
+    const parent = by(r.link),
+      task = r.kind === "Tâches";
+    return (
+      <div key={r.id} className="line">
+        {task ? (
+          <button
+            disabled={pending}
+            aria-label={(r.done ? "Rouvrir " : "Terminer ") + r.name}
+            className="box"
+            onClick={() =>
+              update({ ...r, done: !r.done }, r.done ? "Rouverte" : "Terminée")
+            }
+          >
+            {r.done && <Check size={16} />}
+          </button>
+        ) : (
+          <span className="avatar">{r.name[0]}</span>
+        )}
+        <button className="grow" onClick={() => show(r)}>
+          <strong>{r.name}</strong>
+          <small>
+            {[parent?.name, by(parent?.link)?.name, r.email, r.tag, r.owner]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
+        </button>
+        {r.stage != null && (
+          <select
+            aria-label="Étape"
+            value={r.stage}
+            disabled={pending}
+            onChange={(e) =>
+              update({ ...r, stage: +e.target.value }, "Étape modifiée")
+            }
+          >
+            {options}
+          </select>
+        )}
+        {r.done ? (
+          <em>Terminée</em>
+        ) : (
+          r.due && (
+            <em className={r.due < d ? "late" : ""}>
+              {r.due === d ? "Aujourd’hui" : date(r.due)}
+            </em>
+          )
+        )}
+        <button aria-label="Ouvrir" onClick={() => show(r)}>
+          <ChevronRight size={16} />
+        </button>
+      </div>
+    );
+  }
+  const options = s.stages.map((x, i) => (
+    <option key={i} value={i}>
+      {x}
+    </option>
+  ));
+  const empty = <p>Aucun élément à afficher.</p>;
+  const directory = page === 1 || page === 2;
+  function exportCSV() {
+    const csv = Papa.unparse(
+      [
+        ["Nom", "Email", "Téléphone", "Étiquette"],
+        ...visible.map((r) => [r.name, r.email, r.phone, r.tag]),
+      ],
+      { escapeFormulae: true },
+    );
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob(["\ufeff", csv], { type: "text/csv" }),
+    );
+    a.download = kind + ".csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const imported: Row[] = [];
+  const seen = new Set(
+    s.rows.filter((r) => r.kind === kind).map((r) => norm(r.email || r.name)),
+  );
+  const results = csv
+    .slice(1)
+    .map(([name, email, phone, tag], resultsIndex) => {
+      if (
+        csv[resultsIndex + 1].length !== 4 ||
+        !name?.trim() ||
+        (email && !/^\S+@\S+\.\S+$/.test(email))
+      )
+        return "Invalide";
+      const key = norm((email || name).trim());
+      if (seen.has(key)) return "Doublon potentiel ignoré";
+      seen.add(key);
+      imported.push({
+        id: id(),
+        name: name.trim(),
+        email: email?.trim(),
+        phone,
+        tag,
+        kind,
+        created: d,
+        owner: "Moi",
+        history: [],
+      });
+      return "À importer";
+    });
+  const blocked = (r: Row) =>
+    r.blocked || by(r.link)?.blocked || by(by(r.link)?.link)?.blocked;
+  const popup = !!(edit || active || modal);
+  useEffect(() => {
+    if (popup) {
+      const el = document.querySelector("dialog");
+      el?.showModal();
+      return () => el?.close();
+    }
+  }, [popup]);
+  return (
+    <>
+      <aside className={menu ? "shown" : ""}>
+        <h2>
+          <Waves /> Sillage
+        </h2>
+        <label className="switch">
+          <Building2 />
+          <select
+            aria-label="Espace"
+            value={index}
+            onChange={(e) => {
+              if (e.target.value === "new") {
+                A("space");
+                B(false);
+              } else {
+                I(+e.target.value);
+                go(0);
+              }
+            }}
+          >
+            {spaces.map((x, i) => (
+              <option key={i} value={i}>
+                {x.name}
+              </option>
+            ))}
+            <option value="new">+ Nouvel espace</option>
+          </select>
+          <ChevronDown size={16} />
+        </label>
+        <nav>
+          {pages.map((p, i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={p}
+                className={page === i ? "current" : ""}
+                onClick={() => go(i)}
+              >
+                <Icon />
+                {p}
+                {i === 4 && <b>{tasks.length}</b>}
+              </button>
+            );
+          })}
+        </nav>
+        <footer>
+          {logout ? (
+            <button onClick={logout}>Déconnexion</button>
+          ) : (
+            <>
+              <span className="avatar">AD</span>
+              <div>
+                Alex Dubois<small>Mode démo · local</small>
+              </div>
+            </>
+          )}
+        </footer>
+      </aside>
+      <main>
+        <header>
+          <button aria-label="Menu" className="mobile" onClick={() => B(!menu)}>
+            <Menu />
+          </button>
+          <div className="grow">
+            <h1>{pages[page]}</h1>
+            <small>{page === 0 ? date(d, true) : s.name}</small>
+          </div>
+          {page !== 5 && (
+            <button className="primary" onClick={() => add(kind || "Contacts")}>
+              <Plus />
+              Ajouter {page === 2 || page === 4 ? "une" : "un"}{" "}
+              {singular[page - 1] || "contact"}
+            </button>
+          )}
+        </header>
+        {!popup && error && <p role="alert">{error}</p>}
+        {page === 0 ? (
+          <>
+            <div className="metrics">
+              {Object.entries(groups)
+                .slice(0, 4)
+                .map(([label, list], i) => {
+                  const Icon = [
+                    Clock3,
+                    CalendarDays,
+                    Folder,
+                    ChartNoAxesColumn,
+                  ][i];
+                  return (
+                    <button
+                      key={label}
+                      onClick={() => go(i < 2 ? 4 : 3, label)}
+                    >
+                      <span>
+                        <Icon />
+                      </span>
+                      <ArrowUpRight />
+                      <strong>{list.length}</strong>
+                      {label}
+                    </button>
+                  );
+                })}
+            </div>
+            <div className="dashboard">
+              <section>
+                <div className="bar">
+                  <h2>À traiter</h2>
+                  <button onClick={() => go(4, "À traiter")}>
+                    Voir tout <ChevronRight />
+                  </button>
+                </div>
+                {[overdue, due].map((group, i) =>
+                  group.length ? (
+                    <div key={i}>
+                      <h3>
+                        {i ? "Aujourd’hui" : "En retard"} · {group.length}
+                      </h3>
+                      {group.slice(0, 5).map(line)}
+                    </div>
+                  ) : null,
+                )}
+                {!due.length && !overdue.length && empty}
+                <button className="link" onClick={() => add("Tâches")}>
+                  <Plus />
+                  Ajouter une tâche
+                </button>
+              </section>
+              <section>
+                <div className="bar">
+                  <h2>Dossiers prioritaires</h2>
+                  <button aria-label="Tous les dossiers" onClick={() => go(3)}>
+                    <ArrowUpRight />
+                  </button>
+                </div>
+                {ranked.slice(0, 5).map(({ r, score, reasons }) => (
+                  <button
+                    key={r.id}
+                    className="line rank"
+                    onClick={() => show(r)}
+                  >
+                    <span
+                      className={
+                        "score " +
+                        (score >= 60 ? "late" : score >= 30 ? "medium" : "")
+                      }
+                    >
+                      {score}
+                    </span>
+                    <div className="grow">
+                      <strong>{r.name}</strong>
+                      <small>{by(r.link)?.name || r.owner}</small>
+                      <small>{reasons[0] || "Priorité faible"}</small>
+                    </div>
+                    <ChevronRight />
+                  </button>
+                ))}
+                {!open.length && empty}
+              </section>
+            </div>
+          </>
+        ) : page === 5 ? (
+          <section key={index}>
+            <h2>Configuration de l’espace</h2>
+            <form onSubmit={submit}>
+              <label>
+                Nom
+                <input name="name" defaultValue={s.name} required />
+              </label>
+              <label>
+                Fuseau horaire
+                <select name="zone" defaultValue={s.zone}>
+                  {Intl.supportedValuesOf("timeZone").map((z) => (
+                    <option key={z}>{z}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Devise
+                <select name="currency" defaultValue={s.currency}>
+                  {Intl.supportedValuesOf("currency").map((z) => (
+                    <option key={z}>{z}</option>
+                  ))}
+                </select>
+              </label>
+              <h3>Étapes · les deux dernières indiquent succès et échec</h3>
+              {s.stages.map((x, i) => (
+                <input key={i} name={"stage" + i} defaultValue={x} required />
+              ))}
+              <h3>Poids des priorités</h3>
+              {[
+                "Retard",
+                "Échéance sous 7 jours",
+                "Inactivité de 14 jours",
+                "Priorité haute",
+              ].map((x, i) => (
+                <label key={i}>
+                  {x}
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    required
+                    name={"w" + i}
+                    defaultValue={s.weights[i]}
+                  />
+                </label>
+              ))}
+              <label>
+                Tâche automatique à chaque entrée en étape ouverte
+                <input
+                  name="rule"
+                  defaultValue={s.rule}
+                  placeholder="Vide pour désactiver"
+                />
+              </label>
+              <button className="primary">Enregistrer</button>
+              <button type="button" onClick={() => A("space")}>
+                Nouvel espace
+              </button>
+            </form>
+          </section>
+        ) : (
+          <section>
+            <div className="toolbar">
+              <Search />
+              <input
+                placeholder="Rechercher…"
+                value={search}
+                onChange={(e) => Q(e.target.value)}
+              />
+              <select
+                aria-label="Responsable"
+                value={owner}
+                onChange={(e) => O(e.target.value)}
+              >
+                <option value="">Tous les responsables</option>
+                {[...new Set(rows.map((r) => r.owner))].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+              {!filter && (
+                <button onClick={() => F("Archives")}>Archives</button>
+              )}
+              {filter && (
+                <button onClick={() => F("")}>
+                  {filter}
+                  <X />
+                </button>
+              )}
+              {directory && (
+                <>
+                  <button onClick={() => A("csv")}>
+                    <Upload />
+                    Importer
+                  </button>
+                  <button onClick={exportCSV}>
+                    <Download />
+                    Exporter
+                  </button>
+                </>
+              )}
+              {page === 3 && (
+                <>
+                  <select
+                    aria-label="Filtrer par étape"
+                    value={stage}
+                    onChange={(e) => G(e.target.value)}
+                  >
+                    <option value="">Toutes les étapes</option>
+                    {options}
+                  </select>
+                  <button onClick={() => K(!board)}>
+                    {board ? "Liste" : "Kanban"}
+                  </button>
+                </>
+              )}
+            </div>
+            {report && <p>{report}</p>}
+            {!visible.length ? (
+              empty
+            ) : page === 3 && board ? (
+              <div className="board">
+                {s.stages.map((name, i) => (
+                  <article key={i}>
+                    <h3>{name}</h3>
+                    {visible.filter((r) => r.stage === i).map(line)}
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <>
+                {visible.slice(0, limit).map(line)}
+                {visible.length > limit && (
+                  <button onClick={() => L(limit + 50)}>Afficher plus</button>
+                )}
+              </>
+            )}
+          </section>
+        )}
+      </main>
+      {popup && (
+        <dialog onCancel={close}>
+          <div className="bar">
+            <h2>
+              {active?.name ||
+                (edit
+                  ? (edit.name ? "Modifier" : "Ajouter") +
+                    " · " +
+                    singular[editing!]
+                  : modal === "space"
+                    ? "Nouvel espace"
+                    : "Importer un CSV")}
+            </h2>
+            <button aria-label="Fermer" onClick={close}>
+              <X />
+            </button>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {active ? (
+            <>
+              <p>
+                {active.owner} · {active.created}{" "}
+                {active.stage != null && " · " + s.stages[active.stage]}
+              </p>
+              {active.link && (
+                <button onClick={() => show(by(active.link)!)}>
+                  {by(active.link)?.name}
+                  <ChevronRight />
+                </button>
+              )}
+              <p>
+                {[
+                  active.email,
+                  active.phone,
+                  active.tag,
+                  active.due,
+                  active.amount != null ? active.amount + " " + s.currency : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {blocked(active) && (
+                <em className="late">
+                  Opposition au contact · revue interne uniquement
+                </em>
+              )}
+              {ranked
+                .find((x) => x.r === active)
+                ?.reasons.map((x) => (
+                  <p key={x}>{x}</p>
+                ))}
+              <div className="toolbar">
+                <button
+                  onClick={() => {
+                    close();
+                    E(active);
+                  }}
+                >
+                  Modifier
+                </button>
+                {active.kind !== "Tâches" && (
+                  <button onClick={() => add("Tâches", active.id)}>
+                    + Tâche
+                  </button>
+                )}
+                {["Contacts", "Organisations"].includes(active.kind) && (
+                  <button onClick={() => add("Dossiers", active.id)}>
+                    + Dossier
+                  </button>
+                )}
+                <button
+                  onClick={() =>
+                    update(
+                      { ...active, archived: !active.archived },
+                      "Archivage",
+                    )
+                  }
+                >
+                  {active.archived ? "Restaurer" : "Archiver"}
+                </button>
+              </div>
+              {rows.filter((r) => r.link === active.id).map(line)}
+              <h3>Historique</h3>
+              <form
+                key={active.id}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget);
+                  if (String(f.get("text")).trim())
+                    update(
+                      active,
+                      String(f.get("text")),
+                      String(f.get("type")),
+                    );
+                }}
+              >
+                <select name="type">
+                  {["Note", "Appel", "Message", "Rendez-vous", "Brouillon"].map(
+                    (x) => (
+                      <option key={x}>{x}</option>
+                    ),
+                  )}
+                </select>
+                <textarea
+                  name="text"
+                  required
+                  placeholder="Ajouter une note…"
+                />
+                <button className="primary">Consigner</button>
+              </form>
+              {active.history.map((h, i) => (
+                <p key={i}>
+                  <small>
+                    {h.date} · {h.type}
+                  </small>
+                  {h.text}
+                </p>
+              ))}
+            </>
+          ) : modal === "csv" ? (
+            <>
+              <p>
+                Colonnes attendues dans cet ordre : Nom, Email, Téléphone,
+                Étiquette
+              </p>
+              <input
+                type="file"
+                accept=".csv"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const parsed = Papa.parse<string[]>(await file.text(), {
+                    skipEmptyLines: "greedy",
+                  });
+                  C([]);
+                  H("");
+                  if (
+                    parsed.errors.length ||
+                    parsed.data[0]?.join("|") !==
+                      "Nom|Email|Téléphone|Étiquette"
+                  )
+                    return H("Format CSV incorrect");
+                  C(parsed.data);
+                }}
+              />
+              <p>
+                {imported.length} sur {results.length} lignes
+              </p>
+              <button
+                className="primary"
+                disabled={!imported.length || pending}
+                onClick={() =>
+                  commit({ ...s, rows: [...imported, ...s.rows] }, () => {
+                    J(imported.length + " fiches importées");
+                    close();
+                  })
+                }
+              >
+                Confirmer
+              </button>
+              {results.map((x, i) => (
+                <p key={i}>
+                  {i + 2} · {csv[i + 1][0]} · {x}
+                </p>
+              ))}
+            </>
+          ) : (
+            <form onSubmit={submit}>
+              <label>
+                Nom
+                <input required name="name" defaultValue={edit?.name} />
+              </label>
+              {edit ? (
+                <>
+                  <label>
+                    Responsable
+                    <input name="owner" defaultValue={edit.owner} />
+                  </label>
+                  <label>
+                    Étiquette
+                    <input name="tag" defaultValue={edit.tag} />
+                  </label>
+                  {editing !== 1 && (
+                    <label>
+                      Fiche liée
+                      <select name="link" defaultValue={edit.link || ""}>
+                        <option value="">Aucune</option>
+                        {s.rows
+                          .filter(
+                            (r) =>
+                              (!r.archived || r.id === edit.link) &&
+                              (r.kind === "Organisations" ||
+                                (editing! >= 2 && r.kind === "Contacts") ||
+                                (editing === 3 && r.kind === "Dossiers")),
+                          )
+                          .map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
+                  {editing! < 2 ? (
+                    <>
+                      <label>
+                        E-mail
+                        <input
+                          type="email"
+                          name="email"
+                          defaultValue={edit.email}
+                        />
+                      </label>
+                      <label>
+                        Téléphone
+                        <input name="phone" defaultValue={edit.phone} />
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          name="blocked"
+                          defaultChecked={edit.blocked}
+                        />{" "}
+                        Ne pas contacter
+                      </label>
+                    </>
+                  ) : (
+                    <label>
+                      Échéance
+                      <input type="date" name="due" defaultValue={edit.due} />
+                    </label>
+                  )}
+                  {editing === 2 && (
+                    <>
+                      <label>
+                        Étape
+                        <select name="stage" defaultValue={edit.stage}>
+                          {options}
+                        </select>
+                      </label>
+                      <label>
+                        Montant ({s.currency})
+                        <input
+                          type="number"
+                          step=".01"
+                          min="0"
+                          name="amount"
+                          defaultValue={edit.amount}
+                        />
+                      </label>
+                      <label>
+                        <input
+                          name="high"
+                          type="checkbox"
+                          defaultChecked={edit.high}
+                        />{" "}
+                        Priorité haute
+                      </label>
+                    </>
+                  )}
+                </>
+              ) : (
+                <label>
+                  Modèle
+                  <select name="model">
+                    {Object.keys(templates).map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <button className="primary" disabled={pending}>
+                Enregistrer
+              </button>
+            </form>
+          )}
+        </dialog>
+      )}
+    </>
+  );
+}
