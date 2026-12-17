@@ -1,3 +1,5 @@
+import Horizon from "./Horizon";
+import { Focus, ArrowRight, Sun, Moon } from "lucide-react";
 import { useState, useEffect, type FormEvent } from "react";
 import {
   Waves,
@@ -342,6 +344,41 @@ export default function App({
     });
   const blocked = (r: Row) =>
     r.blocked || by(r.link)?.blocked || by(by(r.link)?.link)?.blocked;
+  const [query, setQuery] = useState("");
+  const [light, setLight] = useState(localStorage.getItem("theme") === "day");
+  useEffect(() => {
+    document.body.classList.toggle("day", light);
+    localStorage.setItem("theme", light ? "day" : "night");
+  }, [light]);
+  function finder() {
+    setQuery("");
+    A("find");
+    B(false);
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!document.querySelector("dialog")) finder();
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const queue = [...overdue, ...due];
+  const finished = rows.filter(
+    (r) =>
+      r.kind === "Tâches" &&
+      r.done &&
+      r.history.some((h) => h.date.startsWith(d) && h.text === "Terminée"),
+  ).length;
+  const hits = rows
+    .filter((r) =>
+      norm(
+        [r.name, r.tag, r.phone, r.email, by(r.link)?.name].join(" "),
+      ).includes(norm(query)),
+    )
+    .slice(0, 8);
   const popup = !!(edit || active || modal);
   useEffect(() => {
     if (popup) {
@@ -418,6 +455,21 @@ export default function App({
             <h1>{pages[page]}</h1>
             <small>{page === 0 ? date(d, true) : s.name}</small>
           </div>
+          <button
+            className="finder"
+            aria-label="Recherche globale"
+            onClick={finder}
+          >
+            <Search />
+            <span>Rechercher…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <button
+            aria-label="Changer de thème"
+            onClick={() => setLight(!light)}
+          >
+            {light ? <Moon /> : <Sun />}
+          </button>
           {page !== 5 && (
             <button className="primary" onClick={() => add(kind || "Contacts")}>
               <Plus />
@@ -429,6 +481,30 @@ export default function App({
         {!popup && error && <p role="alert">{error}</p>}
         {page === 0 ? (
           <>
+            <div className="hero">
+              <Horizon />
+              <div className="intro">
+                <div className="eyebrow">
+                  <span /> {finished} / {finished + queue.length} actions
+                  terminées
+                </div>
+                <h2>
+                  {logout ? "Ma journée" : "Bonjour, Alex"}
+                  <i>.</i>
+                </h2>
+                {queue.length ? (
+                  <button onClick={() => show(queue[0])}>
+                    <Focus /> {finished ? "Continuer" : "Commencer"}{" "}
+                    <ArrowRight />
+                  </button>
+                ) : (
+                  <button onClick={() => add("Tâches")}>
+                    <Plus />
+                    Planifier la suite
+                  </button>
+                )}
+              </div>
+            </div>
             <div className="metrics">
               {Object.entries(groups)
                 .slice(0, 4)
@@ -457,7 +533,9 @@ export default function App({
             <div className="dashboard">
               <section>
                 <div className="bar">
-                  <h2>À traiter</h2>
+                  <h2>
+                    À traiter <b>{queue.length}</b>
+                  </h2>
                   <button onClick={() => go(4, "À traiter")}>
                     Voir tout <ChevronRight />
                   </button>
@@ -655,21 +733,46 @@ export default function App({
         <dialog onCancel={close}>
           <div className="bar">
             <h2>
-              {active?.name ||
-                (edit
-                  ? (edit.name ? "Modifier" : "Ajouter") +
-                    " · " +
-                    singular[editing!]
-                  : modal === "space"
-                    ? "Nouvel espace"
-                    : "Importer un CSV")}
+              {modal === "find"
+                ? "Recherche rapide"
+                : active?.name ||
+                  (edit
+                    ? (edit.name ? "Modifier" : "Ajouter") +
+                      " · " +
+                      singular[editing!]
+                    : modal === "space"
+                      ? "Nouvel espace"
+                      : "Importer un CSV")}
             </h2>
             <button aria-label="Fermer" onClick={close}>
               <X />
             </button>
           </div>
           {error && <p role="alert">{error}</p>}
-          {active ? (
+          {modal === "find" ? (
+            <>
+              <input
+                autoFocus
+                className="quick"
+                placeholder="Nom, téléphone, e-mail…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && hits.length) show(hits[0]);
+                }}
+              />
+              {!hits.length && empty}
+              {hits.map((r) => (
+                <button className="line" key={r.id} onClick={() => show(r)}>
+                  <div className="grow">
+                    {r.name}
+                    <small>{r.kind}</small>
+                  </div>
+                  <ArrowUpRight />
+                </button>
+              ))}
+            </>
+          ) : active ? (
             <>
               <p>
                 {active.owner} · {active.created}{" "}
@@ -711,6 +814,18 @@ export default function App({
                 >
                   Modifier
                 </button>
+                {active.kind === "Tâches" && !active.done && (
+                  <button
+                    className="primary"
+                    disabled={pending}
+                    onClick={() =>
+                      update({ ...active, done: true }, "Terminée")
+                    }
+                  >
+                    <Check />
+                    Terminer
+                  </button>
+                )}
                 {active.kind !== "Tâches" && (
                   <button onClick={() => add("Tâches", active.id)}>
                     + Tâche
