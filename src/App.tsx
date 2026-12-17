@@ -101,6 +101,9 @@ const id = () => crypto.randomUUID();
 const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 export default function App({
+  account,
+  labels,
+  accountLabel,
   db,
   spaces,
   remote,
@@ -109,6 +112,9 @@ export default function App({
   save,
   logout,
 }: {
+  account: () => void;
+  labels: string[];
+  accountLabel: string;
   db?: SupabaseClient;
   remote?: Remote;
   request?: Request;
@@ -686,7 +692,7 @@ export default function App({
                 (i !== 8 || write),
             )
             .map((i) => {
-              const p = pages[i];
+              const p = labels[i] || pages[i];
               const Icon = icons[i];
               return (
                 <button
@@ -702,6 +708,14 @@ export default function App({
                 </button>
               );
             })}
+          <button
+            title={accountLabel}
+            aria-label={accountLabel}
+            onClick={account}
+          >
+            <Wallet />
+            {accountLabel}
+          </button>
         </nav>
         <footer>
           {logout ? (
@@ -733,7 +747,7 @@ export default function App({
             <Menu />
           </button>
           <div className="grow">
-            <h1>{pages[page]}</h1>
+            <h1>{labels[page] || pages[page]}</h1>
             <small>{page === 0 ? date(d, true) : s.name}</small>
           </div>
           <button

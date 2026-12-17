@@ -12,7 +12,8 @@
     "test:e2e": "playwright test tests",
     "test:teams": "node scripts/team-test.mjs",
     "test:teams:browser": "node scripts/team-test.mjs --browser",
-    "test:services": "node --test scripts/services-test.mjs"
+    "test:services": "node --test scripts/services-test.mjs",
+    "test:launch": "node --test scripts/billing-test.mjs && node scripts/launch-test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

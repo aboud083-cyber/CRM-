@@ -88,3 +88,38 @@ Les espaces V6 restent compatibles. Seules les pièces jointes nécessitent une 
 - Activité regroupe les historiques des fiches accessibles. Les changements de champs principaux sont détaillés à partir de la V7. Ce journal fonctionnel reste modifiable dans les données CRM. La corbeille rassemble les archives sans suppression définitive. Ouvrir une fiche puis Restaurer. L’administrateur peut sauvegarder le contenu de l’espace en JSON. Ce fichier contient des données personnelles et doit rester confidentiel. Il n’existe pas de réimport JSON automatique.
 
 Les contrôles locaux couvrent les politiques SQL sur des tables de test PGlite, les parcours de démonstration Chromium et les règles métier. Vérifier séparément le service Storage réel après migration.
+
+## sawda CRM V8 · bêta de démonstration
+
+### Installation
+
+1. Déployer la branche principale sur Vercel avec les variables Supabase déjà en place. Conserver les redirections HTTPS de la V5 et activer la confirmation des adresses e-mail dans Supabase Auth. Ouvrir le site déconnecté pour voir la vitrine. En développement sans Supabase, utiliser `/?welcome` pour ouvrir la vitrine de démonstration.
+2. Sur un projet V7, exécuter entièrement [004_launch.sql](supabase/migrations/004_launch.sql) dans Supabase SQL Editor. Les migrations précédentes restent nécessaires pour une installation neuve. Avant cette étape le CRM reste en bêta ouverte si la fonction sawda_status manque. À la première exécution, les comptes déjà confirmés conservent leur accès. Réexécuter la migration ne transforme pas les nouveaux essais en accès permanents.
+3. Pour activer le tableau de bord propriétaire, copier **son propre User UID** depuis Authentication → Users. Dans SQL Editor, remplacer le texte entre apostrophes ci-dessous par cet identifiant, puis exécuter la requête. Vérifier qu’une ligne est retournée. Le rôle d’administrateur d’équipe reste indépendant.
+
+```sql
+insert into public.sawda_access(account,owner_access)
+select id,true from auth.users
+where id::text = 'MON_UID_SUPABASE' and email_confirmed_at is not null
+on conflict(account) do update set owner_access=true
+returning account;
+```
+
+Actualiser le site et ouvrir **Abonnement**. Les compteurs agrégés concernent les comptes confirmés. Le revenu mensuel récurrent simulé exclut les renouvellements arrêtés et répartit les tarifs annuels sur douze mois. La démo locale montre des chiffres fictifs.
+
+### Stripe en environnement de test
+
+Les essais ne demandent aucune carte. Pour tester Checkout, ajouter les variables suivantes dans les paramètres Vercel côté serveur puis redéployer. Ne jamais mettre les clés secrètes dans Git, le navigateur, une conversation ou une variable préfixée par VITE_.
+
+- `STRIPE_TEST_KEY` contient exclusivement une clé secrète Stripe de test commençant par sk_test_. Les clés de production sont refusées.
+- `SUPABASE_SECRET_KEY` contient la clé secrète serveur Supabase du même projet. Elle autorise l’API à enregistrer les identifiants clients et les statuts vérifiés.
+- `SAWDA_SITE_URL` contient l’origine HTTPS de confiance du site, sans chemin ni paramètres.
+
+Dans Abonnement, sélectionner Mensuel ou Annuel puis Tester Stripe. Utiliser uniquement des données de test Stripe. Le navigateur revient au site et une requête serveur vérifie l’abonnement auprès de Stripe. Le serveur fixe le prix en EUR et associe le client au compte connecté. Le retour navigateur seul ne donne aucun droit. La synchronisation est effectuée à la connexion, au retour et toutes les cinq minutes pendant que le CRM est ouvert. Actualiser le statut si nécessaire. Arrêter le renouvellement conserve l’accès jusqu’à l’échéance confirmée.
+
+### Périmètre du test
+
+- Les nouveaux comptes bénéficient de 336 heures après confirmation. L’interface d’abonnement s’affiche à l’expiration et des contrôles PostgreSQL empêchent l’écriture dans private_crm et voltane.teams. Les données restent conservées. Les politiques de lecture, Storage et services externes restent distinctes. Les trois formules donnent les mêmes fonctionnalités pendant le test.
+- La vitrine, l’inscription, la connexion, la page d’abonnement et la navigation sont proposées en français, anglais, espagnol, portugais et arabe. Les fiches métier, les e-mails Supabase et certains messages système ne sont pas traduits par ce module.
+- Cette version sert aux essais. Aucune collecte de fonds réels. Avant toute commercialisation, prévoir la gestion des événements Stripe en arrière-plan, les contrôles d’accès par formule, les limites d’usage, les obligations fiscales, les mentions légales et la protection des données. Utiliser des exemples fictifs pendant les tests.
+- Exécuter `npm run test:launch` pour tester les abonnements simulés et les droits en PostgreSQL, puis `npm run test:teams:browser` et `npm run test:e2e` pour les parcours navigateur.

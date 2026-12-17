@@ -22,6 +22,10 @@ const migration = fs.readFileSync(
 );
 await pg.exec(migration);
 await pg.exec(migration);
+await pg.exec(
+  "create role service_role;create table public.private_crm(id int)",
+);
+await pg.exec(fs.readFileSync("supabase/migrations/004_launch.sql", "utf8"));
 await pg.exec("set role authenticated");
 let team;
 async function call(n, op, args = {}) {

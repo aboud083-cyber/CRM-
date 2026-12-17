@@ -46,6 +46,10 @@ export async function testBrowser(pg, uid) {
       if (url.hostname !== "team.example.com") return r.abort();
       if (path === "/auth/v1/recover" || path === "/auth/v1/logout")
         return r.fulfill({ json: {} });
+      if (path === "/auth/v1/signup") {
+        assert.equal(r.request().postDataJSON().data.full_name, "Client Test");
+        return r.fulfill({ json: { id: uid(3), email: "3@example.com" } });
+      }
       if (path === "/auth/v1/user")
         return r.fulfill({ json: { id: uid(n), email: n + "@example.com" } });
       if (path === "/auth/v1/token")
@@ -58,6 +62,8 @@ export async function testBrowser(pg, uid) {
             user: { id: uid(n), email: n + "@example.com" },
           },
         });
+      if (path === "/rest/v1/rpc/sawda_status")
+        return r.fulfill({ json: { days: 14, legacy: false } });
       if (path === "/rest/v1/private_crm") return r.fulfill({ json: [] });
       if (path === "/rest/v1/rpc/voltane_team") {
         const { op, args } = r.request().postDataJSON();
@@ -81,6 +87,21 @@ export async function testBrowser(pg, uid) {
     });
     await p.goto("http://localhost/");
     if (n === 1) {
+      await click(p, "Essayer gratuitement");
+      await p.locator("[name=name]").fill("Client Test");
+      await p.locator("[name=email]").fill("3@example.com");
+      await p.locator("[name=password]").fill("test-only");
+      await click(p, "Créer un compte");
+      await p.getByText(/Vérifie tes e-mails/).waitFor();
+      await click(p, "Retour");
+    }
+    await click(p, "Connexion");
+    if (n === 1) {
+      if (process.env.SAWDA_LOGIN_CAPTURE)
+        await p.screenshot({
+          path: process.env.SAWDA_LOGIN_CAPTURE,
+          animations: "disabled",
+        });
       await click(p, "Mot de passe oublié ?");
       await p.locator("[name=email]").fill("1@example.com");
       await click(p, "Envoyer le lien");
@@ -92,10 +113,15 @@ export async function testBrowser(pg, uid) {
       await p.locator("[name=password]").fill("test-only");
       await click(p, "Enregistrer");
       await click(p, "Déconnexion");
+      await click(p, "Connexion");
     }
     await p.locator("[name=email]").fill(n + "@example.com");
     await p.locator("[name=password]").fill("test-only");
     await click(p, "Connexion");
+    await click(p, "Abonnement");
+    await p.getByText(/14 jours d’essai restants/).waitFor();
+    assert.equal(await p.getByText(/Espace propriétaire/).count(), 0);
+    await click(p, "Retour");
     await click(p, "Équipes");
     return p;
   }

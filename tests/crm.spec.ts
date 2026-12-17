@@ -265,13 +265,11 @@ test("Prospection, WhatsApp, document et restauration", async ({ page }) => {
   await page.getByLabel("Qualification").selectOption("Chaud");
   await open();
   await page.getByText("Pièces jointes", { exact: true }).click();
-  await page
-    .getByLabel("Joindre un fichier")
-    .setInputFiles({
-      name: "logo.png",
-      mimeType: "image/png",
-      buffer: await page.locator("aside h2").screenshot(),
-    });
+  await page.getByLabel("Joindre un fichier").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: await page.locator("aside h2").screenshot(),
+  });
   await expect(page.locator("dialog")).toHaveCount(0);
   await open();
   await page.getByText("Pièces jointes", { exact: true }).click();
@@ -301,4 +299,30 @@ test("Pilotage et préférences", async ({ page }) => {
   await expect(page.getByText(/% de 500/)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 850 });
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
+});
+test("Vitrine, tarifs et aperçu propriétaire", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto("/?welcome");
+  await page.getByRole("button", { name: "Annuel", exact: true }).click();
+  await expect(page.locator(".offers article").nth(1)).toContainText("190 €");
+  for (const n of [1, 2, 3, 4, 0]) {
+    await page.getByLabel("Langue").selectOption(String(n));
+    await expect(page.locator(".launch")).toHaveAttribute(
+      "dir",
+      n === 4 ? "rtl" : "ltr",
+    );
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
+  }
+  await page.getByRole("button", { name: "Explorer la démo" }).first().click();
+  await page.locator(".mobile").click();
+  await page.getByRole("button", { name: "Abonnement" }).click();
+  await expect(
+    page.getByText("Espace propriétaire", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Tester Stripe" }).first(),
+  ).toBeDisabled();
+  await page.getByLabel("Langue").selectOption("1");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.locator("header h1")).toHaveText("Today");
 });

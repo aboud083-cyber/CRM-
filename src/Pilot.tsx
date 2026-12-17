@@ -22,7 +22,7 @@ export function Pilot({ s, day, show }: Props) {
       <section>
         <div className="bar">
           <h2>
-            <Sparkles /> sawda CRM V7
+            <Sparkles /> sawda CRM V8
           </h2>
           <em>Assistant local</em>
         </div>

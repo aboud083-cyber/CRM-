@@ -1,0 +1,289 @@
+.launch {
+  --hot: #efc575;
+  --muted: #bcb6aa;
+  --edge: #fff2d526;
+  --panel: #171611;
+  color: #faf7ed;
+  background:
+    radial-gradient(ellipse at 70% 22%, #39260f55, transparent 58%), #0a0908;
+  min-height: 100dvh;
+  color-scheme: dark;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+.launch .shell {
+  max-width: 1260px;
+  padding: 24px 5% 80px;
+  margin: auto;
+}
+.launch :is(button, input, select) {
+  color: inherit;
+  background: #ffffff06;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 11px 16px;
+}
+.launch button {
+  justify-content: center;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.launch button:hover {
+  background: #ffffff16;
+  transform: translateY(-2px);
+}
+.launch .wordmark {
+  font-size: 24px;
+  letter-spacing: -1px;
+  font-weight: 780;
+  padding: 0;
+  border: none;
+  background: none;
+  white-space: nowrap;
+}
+.wordmark svg,
+.benefits svg,
+.launch small,
+.caption svg {
+  color: var(--hot);
+}
+.wordmark svg {
+  width: 32px;
+  height: 32px;
+}
+.launchRow,
+.tools8,
+.benefits,
+.benefits div,
+.cadence,
+.caption,
+.password8 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.launchRow,
+.benefits {
+  justify-content: space-between;
+}
+.top {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 22px;
+}
+.launch .gold,
+.launch .gold:hover {
+  color: #211605;
+  background: linear-gradient(112deg, #ebb34f, #ffeba8 65%, #e8ad50);
+  box-shadow: 0 10px 38px #dc961820;
+  font-weight: 720;
+}
+.pitch,
+.gateway {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  min-height: 540px;
+  padding: 54px 0;
+}
+.pitch > div:first-child {
+  position: relative;
+  z-index: 1;
+}
+.launch h1 {
+  font-size: clamp(42px, 5.25vw, 77px);
+  line-height: 1.04;
+  letter-spacing: -0.054em;
+  margin-top: 24px;
+}
+.launch h1 i {
+  font-weight: 500;
+  font-family: Georgia, serif;
+  color: #ffdd91;
+}
+.launch p {
+  color: #cac3b7;
+  margin: 18px 0;
+  max-width: 52ch;
+}
+.pitch p {
+  font-size: 18px;
+  margin: 26px 0;
+}
+.launch small {
+  font-size: 12px;
+  letter-spacing: 0.11em;
+  font-weight: 650;
+}
+.pitch .caption,
+.launch #prices > p {
+  font-size: 14px;
+  margin: 15px 0;
+}
+.sky8 {
+  position: relative;
+  min-width: 0;
+  height: 440px;
+  background: radial-gradient(ellipse, #c082231f, transparent 68%);
+  overflow: hidden;
+}
+.sky8 canvas {
+  width: 122%;
+  height: 100%;
+  margin-left: -11%;
+  display: block;
+}
+.launch .motion {
+  padding: 9px;
+  border-radius: 50%;
+}
+.benefits {
+  border-block: 1px solid var(--edge);
+  padding: 25px 0;
+  font-weight: 600;
+}
+.launch #prices {
+  padding-top: 56px;
+}
+.launch h2 {
+  font-size: clamp(25px, 3vw, 34px);
+  letter-spacing: -1px;
+}
+.launch .cadence {
+  background: #ffffff09;
+  padding: 4px;
+  border-radius: 16px;
+  gap: 3px;
+}
+.launch .cadence button {
+  background: none;
+  border: none;
+}
+.launch .cadence [aria-pressed="true"] {
+  background: #f4ce81;
+  color: #181007;
+}
+.offers,
+.owner8 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.launch section,
+.launch article,
+.owner8 > div {
+  background: linear-gradient(130deg, #ffffff06, #ffffff01), #11110f;
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  padding: clamp(16px, 2.4vw, 36px);
+  margin: 18px 0;
+  min-width: 0;
+  width: auto;
+}
+.launch article:nth-child(2) {
+  border-color: #e7bc6c91;
+  background: linear-gradient(145deg, #332816, #13110e);
+}
+.launch article h2 {
+  margin-top: 14px;
+}
+.launch article span {
+  font-size: 15px;
+  color: #c8bda8;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.launch article button {
+  width: 100%;
+}
+.gateway {
+  gap: 5%;
+}
+.gateway section {
+  margin: 0;
+}
+.launch label {
+  color: #ddd3bf;
+}
+.launch input {
+  width: 100%;
+  min-width: 0;
+  color: white;
+}
+.launch select option {
+  background: #181714;
+}
+.launch .password8 {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.launch section > button {
+  margin-top: 12px;
+  border: 0;
+  color: var(--hot);
+}
+.owner8 > div {
+  margin: 0;
+}
+.launch [role="alert"] {
+  color: #ffb798;
+}
+@media (max-width: 800px) {
+  .pitch,
+  .gateway,
+  .offers {
+    grid-template-columns: 1fr;
+    gap: 0;
+    min-height: 0;
+    padding: 32px 0 0;
+  }
+  .pitch .sky8 {
+    height: 250px;
+  }
+  .gateway .sky8 {
+    display: none;
+  }
+  .launch .wordmark {
+    font-size: 21px;
+  }
+  .launch .top,
+  .launch .tools8 {
+    gap: 8px;
+  }
+  .launch .tools8 > * {
+    padding: 10px;
+    font-size: 14px;
+  }
+  .launch article {
+    margin: 6px 0;
+  }
+  .owner8 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .launch .shell {
+    padding-top: 15px;
+  }
+  .launch .benefits {
+    font-size: 14px;
+  }
+  .launch .top .tools8 {
+    margin-inline-start: auto;
+  }
+  .launch #prices {
+    padding-top: 30px;
+  }
+  .pitch p {
+    font-size: 16px;
+  }
+  .launch .owner8 h2 {
+    font-size: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launch button:hover {
+    transform: none;
+  }
+}

@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { demo, blank, type Space } from "./lib/model";
 import App from "./App";
 import "./style.css";
+import { Launch, Access } from "./Launch";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const db = url && key ? createClient(url, key) : null;
@@ -26,7 +27,10 @@ if (
 )
   void navigator.serviceWorker.register("/sw.js").catch(() => {});
 function Root() {
-  const [forgot, F] = useState(false),
+  const [landing, showLanding] = useState(
+      !db &&
+        (location.search.includes("welcome") || location.protocol === "file:"),
+    ),
     [recovery, C] = useState(false);
 
   const [user, U] = useState<string>(),
@@ -101,160 +105,98 @@ function Root() {
     } else localStorage.setItem(storage, JSON.stringify(spaces));
     D(spaces);
   }
-  if (db && ((recovery && user) || (forgot && !user)))
+  if (landing && data)
+    return <Launch db={null} enter={() => showLanding(false)} />;
+  if (db && recovery && user)
     return (
-      <main>
-        <section>
-          <h2>{recovery ? "Nouveau mot de passe" : "Mot de passe oublié"}</h2>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              if (recovery) {
-                const password = String(f.get("password"));
+      <div className="launch">
+        <div className="shell">
+          <section>
+            <h2>Nouveau mot de passe</h2>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget),
+                  password = String(f.get("password"));
                 if (password !== f.get("confirm"))
                   return M("Les mots de passe diffèrent.");
                 const { error } = await db.auth.updateUser({ password });
                 if (error) return M(error.message);
                 C(false);
-                F(false);
-                M("");
-              } else {
-                const { error } = await db.auth.resetPasswordForEmail(
-                  String(f.get("email")),
-                  { redirectTo: location.origin + "/" },
-                );
-                M(
-                  error
-                    ? "Demande impossible. Réessaie plus tard."
-                    : "Si ce compte existe, un lien a été envoyé.",
-                );
-              }
-            }}
-          >
-            {recovery ? (
-              <>
-                <input
-                  required
-                  type="password"
-                  name="password"
-                  minLength={8}
-                  placeholder="Nouveau mot de passe"
-                />
-                <input
-                  required
-                  type="password"
-                  name="confirm"
-                  minLength={8}
-                  placeholder="Confirmer le mot de passe"
-                />
-              </>
-            ) : (
-              <input required type="email" name="email" placeholder="E-mail" />
-            )}
-            <button className="primary">
-              {recovery ? "Enregistrer" : "Envoyer le lien"}
-            </button>
-          </form>
-          {msg}
-          <button
-            onClick={() => {
-              if (recovery) void db.auth.signOut();
-              F(false);
-              M("");
-            }}
-          >
-            Retour à la connexion
-          </button>
-        </section>
-      </main>
-    );
-  if (data)
-    return (
-      <App
-        db={db ?? undefined}
-        key={user}
-        user={user}
-        remote={
-          db
-            ? async (body) => {
-                const { data } = await db.auth.getSession();
-                if (!data.session) throw Error("Reconnecte-toi.");
-                const response = await fetch("/api/sawda", {
-                  method: "POST",
-                  headers: {
-                    Authorization: "Bearer " + data.session.access_token,
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify(body),
-                });
-                const result = await response.json().catch(() => null);
-                if (!response.ok || !result)
-                  throw Error(result?.error || "Service indisponible.");
-                return result;
-              }
-            : undefined
-        }
-        request={db ? teamRequest : undefined}
-        spaces={data}
-        save={save}
-        logout={db ? () => db?.auth.signOut() : undefined}
-      />
-    );
-  return (
-    <main>
-      <section>
-        <h2>sawda CRM</h2>
-        {db && !user ? (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget),
-                credentials = {
-                  email: String(f.get("email")),
-                  password: String(f.get("password")),
-                };
-              const register =
-                (e.nativeEvent as SubmitEvent).submitter?.id === "register";
-              const { error } = await (register
-                ? db.auth.signUp({
-                    ...credentials,
-                    options: { emailRedirectTo: location.origin + "/" },
-                  })
-                : db.auth.signInWithPassword(credentials));
-              M(
-                error?.message ||
-                  (register ? "Vérifiez votre boîte mail." : ""),
-              );
-            }}
-          >
-            <input name="email" placeholder="E-mail" type="email" required />
-            <input
-              name="password"
-              placeholder="Mot de passe"
-              type="password"
-              minLength={8}
-              required
-            />
-            <button className="primary">Connexion</button>
-            <button id="register">Créer un compte</button>
-            <button
-              type="button"
-              onClick={() => {
-                F(true);
                 M("");
               }}
             >
-              Mot de passe oublié ?
+              <input
+                required
+                type="password"
+                name="password"
+                minLength={8}
+                placeholder="Nouveau mot de passe"
+              />
+              <input
+                required
+                type="password"
+                name="confirm"
+                minLength={8}
+                placeholder="Confirmer le mot de passe"
+              />
+              <button className="gold">Enregistrer</button>
+            </form>
+            {msg}
+            <button onClick={() => db.auth.signOut()}>
+              Retour à la connexion
             </button>
-          </form>
-        ) : (
-          !msg && "Chargement…"
+          </section>
+        </div>
+      </div>
+    );
+  if (data)
+    return (
+      <Access key={user} db={db}>
+        {(account, labels, accountLabel) => (
+          <App
+            account={account}
+            labels={labels}
+            accountLabel={accountLabel}
+            db={db ?? undefined}
+            key={user}
+            user={user}
+            remote={
+              db
+                ? async (body) => {
+                    const { data } = await db.auth.getSession();
+                    if (!data.session) throw Error("Reconnecte-toi.");
+                    const response = await fetch("/api/sawda", {
+                      method: "POST",
+                      headers: {
+                        Authorization: "Bearer " + data.session.access_token,
+                        "Content-Type": "application/json",
+                      },
+                      body: JSON.stringify(body),
+                    });
+                    const result = await response.json().catch(() => null);
+                    if (!response.ok || !result)
+                      throw Error(result?.error || "Service indisponible.");
+                    return result;
+                  }
+                : undefined
+            }
+            request={db ? teamRequest : undefined}
+            spaces={data}
+            save={save}
+            logout={db ? () => db?.auth.signOut() : undefined}
+          />
         )}
-        {msg}
-        <button onClick={() => location.reload()}>Réessayer</button>
-      </section>
-    </main>
+      </Access>
+    );
+  if (db && !user) return <Launch db={db} enter={() => {}} />;
+  return (
+    <div className="launch">
+      <div className="shell">
+        <p>{msg || "sawda CRM…"}</p>
+        {msg && <button onClick={() => location.reload()}>Réessayer</button>}
+      </div>
+    </div>
   );
 }
 createRoot(document.getElementById("root")!).render(<Root />);
