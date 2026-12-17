@@ -9,6 +9,7 @@ export type Row = {
   due?: string;
   time?: string;
   wonOn?: string;
+  trigger?: string;
   email?: string;
   phone?: string;
   tag?: string;
@@ -29,6 +30,8 @@ export type Space = {
   weights: number[];
   targets?: Record<string, number>;
   rule: string;
+  overdueRule?: boolean;
+  seenAlerts?: string[];
 };
 export const templates = {
   Conseil: ["Découverte", "Proposition", "Signé", "Perdu"],

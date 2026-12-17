@@ -106,15 +106,53 @@ test("Import des contacts avant les organisations", async ({ page }) => {
   ]) {
     await click(kind);
     await click("Importer");
-    await page
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "crm.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from("Nom,Email,Téléphone,Étiquette\n" + row),
-      });
+    await page.locator("input[type=file]").setInputFiles({
+      name: "crm.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("Nom,Email,Téléphone,Étiquette\n" + row),
+    });
     await click("Confirmer");
   }
   await page.getByText("Éclat Solaire", { exact: true }).click();
   await expect(page.locator("dialog").getByText("Client A")).toBeVisible();
+});
+test("Assistant, brouillon et notifications persistantes", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Assistant");
+  await page.getByLabel("Question", { exact: true }).fill("Camille Laurent");
+  await click("Demander");
+  await page.getByRole("button", { name: /^Camille Laurent/ }).click();
+  await page.locator("summary").click();
+  await click("Préparer un brouillon");
+  await page.getByLabel("Brouillon").fill("Essai interne Voltane");
+  await click("Enregistrer sans envoyer");
+  await page.reload();
+  await click("Contacts");
+  await page.getByRole("button", { name: /^Camille Laurent/ }).click();
+  await expect(page.getByText("Essai interne Voltane")).toBeVisible();
+  await click("Fermer");
+  await click("Notifications");
+  await click("Tout marquer comme lu");
+  await page.reload();
+  await click("Notifications");
+  await expect(page.getByText("0 non lues")).toBeVisible();
+});
+test("Activation des relances et rechargement", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Dossiers");
+  await click("Ajouter un dossier");
+  await page.getByLabel("Nom", { exact: true }).fill("Devis test");
+  await page.getByLabel("Échéance", { exact: true }).fill("2020-01-01");
+  await click("Enregistrer");
+  await click("Paramètres");
+  await page.getByLabel(/Créer une relance/).check();
+  await click("Enregistrer");
+  await page.reload();
+  await expect(
+    page.getByText("Relance · Devis test", { exact: true }),
+  ).toHaveCount(1);
 });

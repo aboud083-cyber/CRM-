@@ -1,3 +1,6 @@
+import { Sparkles, Bell } from "lucide-react";
+import { Pilot, Brief, Inbox } from "./Pilot";
+import { automate, notices, restricted } from "./lib/pilot";
 import { useRef } from "react";
 import { Analytics, Calendar } from "./Views";
 import { matchOrganizations } from "./lib/model";
@@ -44,6 +47,8 @@ const pages = [
   "Paramètres",
   "Calendrier",
   "Performance",
+  "Assistant",
+  "Notifications",
 ];
 const icons = [
   LayoutDashboard,
@@ -54,6 +59,8 @@ const icons = [
   Settings,
   CalendarDays,
   ChartNoAxesColumn,
+  Sparkles,
+  Bell,
 ];
 const date = (d: string, full = false) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
@@ -137,6 +144,7 @@ export default function App({
   }
   async function commit(next: Space, after = close, newSpace = false) {
     if (pending) return;
+    next = automate(next, today(next.zone));
     W(true);
     H("");
     try {
@@ -176,7 +184,7 @@ export default function App({
       list.unshift({
         id: id(),
         kind: "Tâches",
-        name: s.rule,
+        name: restricted(row, by) ? "Revue interne · " + row.name : s.rule,
         owner: row.owner,
         link: row.id,
         created: d,
@@ -230,6 +238,7 @@ export default function App({
         zone: v("zone"),
         currency: v("currency"),
         rule: v("rule"),
+        overdueRule: !!v("overdueRule"),
         weights: s.weights.map((_, i) => Number(v("w" + i))),
       },
       () => go(0),
@@ -387,8 +396,7 @@ export default function App({
       });
       return "À importer";
     });
-  const blocked = (r: Row) =>
-    r.blocked || by(r.link)?.blocked || by(by(r.link)?.link)?.blocked;
+  const blocked = (r: Row) => restricted(r, by);
   const [query, setQuery] = useState("");
   const [light, setLight] = useState(localStorage.getItem("theme") === "day");
   useEffect(() => {
@@ -428,6 +436,19 @@ export default function App({
   const upload =
     modal === "csv" ? matchOrganizations([...imported, ...s.rows], d) : null;
   const popup = !!(edit || active || modal);
+  const clock = new Date().toLocaleTimeString("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: s.zone,
+  });
+  const alerts = notices(s, d, clock);
+  const unread = alerts.filter((a) => !a.read).length;
+  useEffect(() => {
+    if (!pending && !popup && !error && s.overdueRule) {
+      const next = automate(s, d);
+      if (next !== s) void commit(next, () => {});
+    }
+  }, [s, d, pending, popup, error]);
   useEffect(() => {
     if (popup) {
       const el = document.querySelector("dialog");
@@ -444,6 +465,7 @@ export default function App({
         <label className="switch">
           <Building2 />
           <select
+            disabled={pending}
             aria-label="Espace"
             value={index}
             onChange={(e) => {
@@ -466,7 +488,7 @@ export default function App({
           <ChevronDown size={16} />
         </label>
         <nav>
-          {[0, 1, 2, 3, 4, 6, 7, 5].map((i) => {
+          {[0, 1, 2, 3, 4, 6, 7, 8, 5].map((i) => {
             const p = pages[i];
             const Icon = icons[i];
             return (
@@ -504,6 +526,14 @@ export default function App({
             <h1>{pages[page]}</h1>
             <small>{page === 0 ? date(d, true) : s.name}</small>
           </div>
+          <button
+            className="bell"
+            aria-label="Notifications"
+            onClick={() => go(9)}
+          >
+            <Bell />
+            {unread > 0 && <b>{unread}</b>}
+          </button>
           <button
             className="finder"
             aria-label="Recherche globale"
@@ -658,6 +688,15 @@ export default function App({
               </section>
             </div>
           </>
+        ) : page === 8 ? (
+          <Pilot s={s} day={d} key={index} show={show} />
+        ) : page === 9 ? (
+          <Inbox
+            alerts={alerts}
+            pending={pending}
+            show={show}
+            mark={(seenAlerts) => commit({ ...s, seenAlerts }, () => {})}
+          />
         ) : page === 6 ? (
           <Calendar
             key={index}
@@ -730,7 +769,22 @@ export default function App({
                   placeholder="Vide pour désactiver"
                 />
               </label>
-              <button className="primary">Enregistrer</button>
+              <label>
+                <input
+                  type="checkbox"
+                  name="overdueRule"
+                  defaultChecked={s.overdueRule}
+                />{" "}
+                Créer une relance par dossier ouvert en retard
+              </label>
+              <small>
+                Inclut les retards existants. Une tâche par date dépassée, lors
+                de l’ouverture de l’espace ou tant qu’il reste actif. Aucun
+                envoi externe.
+              </small>
+              <button className="primary" disabled={pending}>
+                Enregistrer
+              </button>
               <button type="button" onClick={() => A("space")}>
                 Nouvel espace
               </button>
@@ -974,6 +1028,30 @@ export default function App({
                 </button>
               </div>
               {rows.filter((r) => r.link === active.id).map(line)}
+              {!active.archived && active.kind !== "Tâches" && (
+                <Brief
+                  key={"brief-" + active.id}
+                  tasks={tasks.filter((t) => t.link === active.id)}
+                  r={active}
+                  day={d}
+                  pending={pending}
+                  blocked={blocked(active)}
+                  save={(text) => update(active, text, "Brouillon")}
+                  plan={(name) => {
+                    close();
+                    E({
+                      id: id(),
+                      kind: "Tâches",
+                      name,
+                      owner: active.owner,
+                      created: d,
+                      due: d,
+                      link: active.id,
+                      history: [],
+                    });
+                  }}
+                />
+              )}
               <h3>Historique</h3>
               <form
                 key={active.id}
