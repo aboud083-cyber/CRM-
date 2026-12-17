@@ -63,3 +63,15 @@ Les services nécessitent la fonction Vercel /api/voltane. La démo fonctionne s
 Pour installer depuis le site HTTPS, utiliser Installer dans Chrome ou Partager puis Sur l’écran d’accueil dans Safari sur iPhone. Hors connexion, seule une page de reprise est disponible.
 
 Tests supplémentaires avec npm run test:services pour les fournisseurs simulés, npm run test:teams:browser pour les équipes et la récupération de compte simulée et npm run test:e2e pour les parcours en démo.
+
+## Voltane V6
+
+Aucune migration supplémentaire sur une base V4 à jour. Aucun service externe requis pour les nouveautés V6.
+
+1. Ouvrir un dossier actif puis « Devis et facture PDF ». Enregistrer une référence unique par type et par espace. Vérifier le retour dans la fiche après téléchargement pour confirmer la sauvegarde. La devise est verrouillée dès le premier document V6.
+2. Choisir « Transformer en facture » sur un devis enregistré. Vérifier les coordonnées, le montant et la date limite proposée à 30 jours. Donner une nouvelle référence. Un devis peut être converti une fois. Les documents V5 restent de simples résumés.
+3. Dans Finances, choisir une période d’émission ou une carte pour filtrer les documents. Le taux indique la part encaissée du TTC facturé sur cette sélection de dates, y compris les versements ultérieurs. La recherche filtre la liste uniquement. Les archives restent incluses dans les soldes. Restaurer le dossier pour y ajouter un paiement.
+4. Enregistrer chaque paiement manuellement après vérification. Il n’y a ni prélèvement bancaire ni annulation automatique. Les notifications internes apparaissent la veille, le jour de l’échéance puis chaque jour de retard jusqu’au règlement. Aucun message n’est envoyé au client.
+5. Le calendrier propose une vue hebdomadaire et un filtre sur les tâches avec heure. Un avertissement signale deux rendez-vous au même horaire pour le même responsable.
+
+Les documents V6 et les versements sont enregistrés dans le JSON du dossier. Les commandes financières sont réservées dans l’interface aux administrateurs et responsables. Les droits Supabase restent ceux des dossiers, sans cloisonnement financier distinct. Les membres ayant accès aux données du dossier ont également accès à ses documents. Cet outil de suivi ne remplace pas un système de comptabilité certifié.

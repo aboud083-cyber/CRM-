@@ -1,3 +1,4 @@
+import { ledger, money } from "./ledger";
 import { shift, summary, type Row, type Space } from "./model";
 
 export function restricted(r: Row, by: (id?: string) => Row | undefined) {
@@ -52,6 +53,31 @@ export function automate(space: Space, day: string): Space {
 export function notices(space: Space, day: string, clock: string) {
   const seen = new Set(space.seenAlerts);
   const { tasks, open } = summary(space, day);
+  const reminders = ledger(space.rows, day)
+    .filter(
+      (x) =>
+        x.b.kind === "Facture" && x.left > 0 && x.b.expires <= shift(day, 1),
+    )
+    .map(({ r, b, left, late }) => {
+      const label =
+        (late
+          ? "Relancer"
+          : b.expires === day
+            ? "Échéance du jour"
+            : "Demain") +
+        " · " +
+        b.number +
+        " · " +
+        money(left, b.currency);
+      const key = JSON.stringify(["invoice", r.id, b.number, left, day]);
+      return {
+        r: { ...r, due: b.expires, time: undefined },
+        label,
+        key,
+        late,
+        read: seen.has(key),
+      };
+    });
   return [...tasks, ...open]
     .flatMap((r) => {
       if (!r.due || r.due > shift(day, 1)) return [];
@@ -64,6 +90,7 @@ export function notices(space: Space, day: string, clock: string) {
       const key = JSON.stringify([r.id, r.due, r.time, label]);
       return [{ r, label, key, late, read: seen.has(key) }];
     })
+    .concat(reminders)
     .sort(
       (a, b) =>
         Number(b.late) - Number(a.late) ||

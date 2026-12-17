@@ -79,6 +79,12 @@ test("Calendrier, glisser-déposer et objectifs", async ({ page }) => {
   await page.locator("input[type=time]").fill("14:30");
   await click("Enregistrer");
   await expect(page.getByText("14:30")).toBeVisible();
+  await click("Semaine");
+  await click("RDV uniquement");
+  await expect(page.locator(".days button")).toHaveCount(7);
+  await expect(page.getByText("14:30")).toBeVisible();
+  await click("7 jours →");
+  await expect(page.getByText("14:30")).toHaveCount(0);
   await click("Dossiers");
   await click("Kanban");
   const won = page.locator("article").nth(2);
@@ -199,4 +205,43 @@ test("PDF et messagerie", async ({ page }, info) => {
   await page.reload();
   await page.getByRole("button", { name: "Messagerie" }).click();
   await expect(page.getByText("Notre prochain rendez-vous")).toBeVisible();
+});
+test("Devis, conversion, acompte et solde", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const open = () =>
+    page.getByText("Refonte du site web", { exact: true }).first().click();
+  const pdf = async () => {
+    const file = page.waitForEvent("download");
+    await click("Télécharger le PDF");
+    await file;
+    await expect(page.locator("dialog")).toHaveCount(0);
+  };
+  await open();
+  await page.getByText("Devis et facture PDF").click();
+  await page.getByLabel("Référence").fill("DEV-02");
+  await page.getByLabel("Validité").fill("2030-10-10");
+  await pdf();
+  await open();
+  await click("Transformer en facture");
+  await page.getByLabel("Référence").fill("FAC-02");
+  await expect(page.getByLabel("Prix HT")).toHaveValue("1500");
+  await pdf();
+  await click("Finances");
+  const invoice = () =>
+    page.getByRole("button", { name: /FAC-02 · Refonte/ }).click();
+  await invoice();
+  page.on("dialog", (d) => d.accept());
+  await page.getByLabel(/Versement/).fill("500");
+  await click("Enregistrer le paiement");
+  await expect(page.getByText(/Partielle/)).toBeVisible();
+  await page.reload();
+  await click("Finances");
+  await invoice();
+  await expect(page.getByLabel(/Versement/)).toHaveValue("1000");
+  await click("Enregistrer le paiement");
+  await expect(page.getByText(/Réglée/)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 850 });
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
 });

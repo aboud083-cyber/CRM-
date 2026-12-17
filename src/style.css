@@ -1486,3 +1486,25 @@ body.day [data-accent]:not([data-accent="gold"]) .primary {
 .duo label,.duo input {min-width:0}
 .brief form {margin-top:16px}
 .grow {overflow-wrap:anywhere}
+.vault {
+ background: radial-gradient(ellipse at 92% 10%,#dcaa4124,transparent 58%),linear-gradient(90deg, #aa97530a 1px, transparent 1px) 0 0/32px 32px, var(--panel);
+}
+.vault .bar,.switches,.cash {display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.vault .bar {justify-content:space-between}
+.vault small {letter-spacing:.13em;font-weight:650;font-size:11px}
+.cash {padding:24px 0;gap:24px}
+.cash h1 {font-size:clamp(24px,4vw,47px);letter-spacing:-.05em;overflow-wrap:anywhere}
+.dial {width:118px;height:118px;border-radius:50%;padding:9px;box-shadow:0 0 42px #dfaf4626}
+.dial strong {display:grid;place-items:center;height:100%;border-radius:50%;background:var(--panel);font-size:22px}
+.tiles {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:12px}
+.tiles button,.switches button,.slip {border:1px solid var(--edge);background:var(--glass);border-radius:16px;padding:14px}
+.tiles button {flex-wrap:wrap;transition:transform .2s,border-color .2s}
+.tiles button:hover {transform:translateY(-3px)}
+.tiles svg,.slip strong {color:var(--hot)}
+.tiles strong {width:100%;text-align:left;font-size:21px;overflow-wrap:anywhere}
+.tiles button[aria-pressed=true],.switches button[aria-pressed=true] {border-color:var(--hot);background:var(--hover);box-shadow:0 0 22px #dca63212}
+.switches,.slip {margin:14px 0}
+.switches button {padding:7px 12px}
+.slip small {display:block}
+@media(max-width:600px){.cash {gap:12px}.dial{height:84px;width:84px;padding:6px}.dial strong{font-size:16px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles button{padding:9px;font-size:12px}.tiles strong{font-size:16px}.switches{gap:4px}.switches button{font-size:12px;padding:6px}.vault + section .line{flex-wrap:wrap}}
+.vault + section {margin-top:18px}

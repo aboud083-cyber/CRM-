@@ -8,7 +8,8 @@ import {
   type Request,
 } from "./Team";
 import { Documents, Compose, Messages, type Remote } from "./Tools";
-import { Mail, UsersRound } from "lucide-react";
+import { Finance } from "./Finance";
+import { Wallet, Mail, UsersRound } from "lucide-react";
 import { Sparkles, Bell } from "lucide-react";
 import { Pilot, Brief, Inbox } from "./Pilot";
 import { automate, notices, restricted } from "./lib/pilot";
@@ -62,6 +63,7 @@ const pages = [
   "Notifications",
   "Équipes",
   "Messagerie",
+  "Finances",
 ];
 const icons = [
   LayoutDashboard,
@@ -76,6 +78,7 @@ const icons = [
   Bell,
   UsersRound,
   Mail,
+  Wallet,
 ];
 const date = (d: string, full = false) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
@@ -308,6 +311,23 @@ export default function App({
         amount: v("amount") ? Number(v("amount")) : undefined,
         stage: editing === 2 ? Number(v("stage")) : undefined,
       };
+      if (
+        r.time &&
+        r.due &&
+        !r.done &&
+        rows.some(
+          (x) =>
+            x.id !== r.id &&
+            !x.done &&
+            x.owner === r.owner &&
+            x.due === r.due &&
+            x.time === r.time,
+        ) &&
+        !confirm(
+          "Un autre rendez-vous est prévu à cette heure pour ce responsable. Continuer ?",
+        )
+      )
+        return;
       if (r.time && !r.due) return H("Choisis une date pour ce rendez-vous.");
       return update(r, by(r.id) ? "Fiche modifiée" : "Création");
     }
@@ -321,7 +341,7 @@ export default function App({
         name: v("name"),
         brand: { accent: v("accent"), logo: v("logo") },
         zone: v("zone"),
-        currency: v("currency"),
+        currency: v("currency") || s.currency,
         rule: v("rule"),
         overdueRule: !!v("overdueRule"),
         weights: s.weights.map((_, i) => Number(v("w" + i))),
@@ -598,8 +618,13 @@ export default function App({
           </label>
         )}
         <nav>
-          {[0, 1, 2, 3, 4, 6, 7, 8, 10, 11, 5]
-            .filter((i) => (i !== 5 || admin) && (i !== 8 || write))
+          {[0, 1, 2, 3, 4, 6, 7, 12, 8, 10, 11, 5]
+            .filter(
+              (i) =>
+                (i !== 12 || manage) &&
+                (i !== 5 || admin) &&
+                (i !== 8 || write),
+            )
             .map((i) => {
               const p = pages[i];
               const Icon = icons[i];
@@ -804,6 +829,8 @@ export default function App({
               </section>
             </div>
           </>
+        ) : page === 12 && manage ? (
+          <Finance key={team?.id || index} s={s} day={d} show={show} />
         ) : page === 11 ? (
           <Messages rows={rows} show={show} />
         ) : page === 10 ? (
@@ -871,7 +898,11 @@ export default function App({
               </label>
               <label>
                 Devise
-                <select name="currency" defaultValue={s.currency}>
+                <select
+                  disabled={s.rows.some((r) => r.bills?.length)}
+                  name="currency"
+                  defaultValue={s.currency}
+                >
                   {Intl.supportedValuesOf("currency").map((z) => (
                     <option key={z}>{z}</option>
                   ))}
@@ -1182,15 +1213,14 @@ export default function App({
                 {rows.filter((r) => r.link === active.id).map(line)}
                 {manage && !active.archived && active.kind === "Dossiers" && (
                   <Documents
+                    lock={lock}
                     key={"pdf" + active.id}
                     r={active}
                     client={by(active.link)}
                     s={s}
                     day={d}
                     pending={pending}
-                    save={(text, type, subject) =>
-                      update(active, text, type, subject)
-                    }
+                    save={update}
                   />
                 )}
                 {write &&

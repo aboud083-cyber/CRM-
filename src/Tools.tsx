@@ -1,11 +1,15 @@
-import { useState } from "react";
-import { amounts, download, type DocumentData } from "./lib/billing";
+import { Register } from "./Finance";
+import type { Bill } from "./lib/ledger";
+import { shift } from "./lib/model";
+import { useRef, useState } from "react";
+import { amounts, download } from "./lib/billing";
 import type { Row, Space } from "./lib/model";
 export type Remote = (
   body: Record<string, unknown>,
 ) => Promise<{ draft?: string; accepted?: boolean }>;
 type Save = (text: string, type: string, subject?: string) => void;
 export function Documents({
+  lock,
   r,
   client,
   s,
@@ -13,14 +17,16 @@ export function Documents({
   save,
   pending,
 }: {
+  lock: (busy: boolean) => void;
   r: Row;
   client?: Row;
   s: Space;
   day: string;
-  save: Save;
+  save: (row: Row, text: string, type: string) => void;
   pending: boolean;
 }) {
-  const [doc, set] = useState<DocumentData>({
+  const panel = useRef<HTMLDetailsElement>(null);
+  const [doc, set] = useState<Bill>({
     kind: "Devis",
     number: "",
     date: day,
@@ -39,134 +45,179 @@ export function Documents({
   const totals = amounts(doc);
   const reference = doc.kind + " " + doc.number.trim() + " · ";
   return (
-    <details className="brief">
-      <summary>Devis et facture PDF</summary>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
+    <>
+      <Register
+        r={r}
+        day={day}
+        pending={pending}
+        record={(row, text) => save(row, text, "Paiement")}
+        convert={(b) => {
+          set({
+            ...b,
+            source: b.number,
+            kind: "Facture",
+            date: day,
+            expires: shift(day, 30),
+            number: "",
+          });
           msg("");
-          if (
-            ![doc.client, doc.issuer, doc.number, doc.description].every((x) =>
-              x.trim(),
-            )
-          )
-            return msg("Complète les champs obligatoires.");
-          if (
-            r.history.some(
-              (h) => h.type === "PDF" && h.text.startsWith(reference),
-            )
-          )
-            return msg("Référence déjà utilisée sur ce dossier.");
-          wait(true);
-          try {
-            await download(doc);
-            save(
-              reference +
-                totals.gross.toFixed(2) +
-                " " +
-                s.currency +
-                " TTC · " +
-                doc.date,
-              "PDF",
-            );
-          } catch (err) {
-            msg(String(err));
-          } finally {
-            wait(false);
+          if (panel.current) {
+            panel.current.open = true;
+            panel.current.scrollIntoView({ block: "start" });
           }
         }}
-      >
-        <label>
-          Document
-          <select
-            value={doc.kind}
-            onChange={(e) => set({ ...doc, kind: e.target.value })}
-          >
-            <option>Devis</option>
-            <option>Facture</option>
-          </select>
-        </label>
-        <label>
-          Référence
-          <input
-            maxLength={26}
-            required
-            value={doc.number}
-            onChange={(e) => set({ ...doc, number: e.target.value })}
-          />
-        </label>
-        <div className="duo">
+      />
+      <details ref={panel} className="brief">
+        <summary>Devis et facture PDF</summary>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            msg("");
+            if (
+              ![doc.client, doc.issuer, doc.number, doc.description].every(
+                (x) => x.trim(),
+              )
+            )
+              return msg("Complète les champs obligatoires.");
+            if (
+              s.rows.some((item) =>
+                item.history.some(
+                  (h) =>
+                    h.type === "PDF" &&
+                    h.text.toUpperCase().startsWith(reference.toUpperCase()),
+                ),
+              )
+            )
+              return msg("Référence déjà utilisée dans cet espace.");
+            wait(true);
+            lock(true);
+            try {
+              await download(doc);
+              save(
+                {
+                  ...r,
+                  bills: [
+                    { ...doc, number: doc.number.trim() },
+                    ...(r.bills ?? []),
+                  ],
+                },
+                reference +
+                  totals.gross.toFixed(2) +
+                  " " +
+                  s.currency +
+                  " TTC · " +
+                  doc.date,
+                "PDF",
+              );
+            } catch (err) {
+              msg(String(err));
+            } finally {
+              wait(false);
+              lock(false);
+            }
+          }}
+        >
+          {doc.source && (
+            <p>
+              Conversion du devis {doc.source} · Choisis une référence de
+              facture.
+            </p>
+          )}
           <label>
-            Émission
-            <input
-              required
-              type="date"
-              value={doc.date}
-              onChange={(e) => set({ ...doc, date: e.target.value })}
-            />
+            Document
+            <select
+              disabled={!!doc.source}
+              value={doc.kind}
+              onChange={(e) => set({ ...doc, kind: e.target.value })}
+            >
+              <option>Devis</option>
+              <option>Facture</option>
+            </select>
           </label>
           <label>
-            {doc.kind === "Devis" ? "Validité" : "Date limite"}
+            Référence
             <input
+              maxLength={26}
               required
-              type="date"
-              min={doc.date}
-              value={doc.expires}
-              onChange={(e) => set({ ...doc, expires: e.target.value })}
+              value={doc.number}
+              onChange={(e) => set({ ...doc, number: e.target.value })}
             />
           </label>
-        </div>
-        {(["issuer", "client", "description", "terms"] as const).map(
-          (field, i) => (
-            <label key={field}>
-              {
-                [
-                  "Émetteur et mentions légales",
-                  "Client et adresse",
-                  "Prestation",
-                  "Conditions de paiement et mentions complémentaires",
-                ][i]
-              }
-              <textarea
-                required={i !== 3}
-                maxLength={350}
-                value={doc[field]}
-                onChange={(e) => set({ ...doc, [field]: e.target.value })}
-              />
-            </label>
-          ),
-        )}
-        <div className="duo">
-          {(["quantity", "price", "tax"] as const).map((field, i) => (
-            <label key={field}>
-              {["Quantité", "Prix HT", "TVA (%)"][i]}
+          <div className="duo">
+            <label>
+              Émission
               <input
                 required
-                type="number"
-                step={i ? ".01" : "1"}
-                min={i ? 0 : 1}
-                max={[999, 999999, 100][i]}
-                defaultValue={doc[field]}
-                onChange={(e) =>
-                  set({ ...doc, [field]: Number(e.target.value) })
-                }
+                type="date"
+                max={day}
+                value={doc.date}
+                onChange={(e) => set({ ...doc, date: e.target.value })}
               />
             </label>
-          ))}
-        </div>
-        <strong>
-          Total TTC · {totals.gross.toFixed(2)} {s.currency}
-        </strong>
-        <small>
-          Vérifie la TVA, les mentions obligatoires et la numérotation avant
-          usage. Seul le récapitulatif est conservé.
-        </small>
-        {error && <p role="alert">{error}</p>}
-        <button disabled={pending || busy} className="primary">
-          Télécharger le PDF
-        </button>
-      </form>
-    </details>
+            <label>
+              {doc.kind === "Devis" ? "Validité" : "Date limite"}
+              <input
+                required
+                type="date"
+                min={doc.date}
+                value={doc.expires}
+                onChange={(e) => set({ ...doc, expires: e.target.value })}
+              />
+            </label>
+          </div>
+          {(["issuer", "client", "description", "terms"] as const).map(
+            (field, i) => (
+              <label key={field}>
+                {
+                  [
+                    "Émetteur et mentions légales",
+                    "Client et adresse",
+                    "Prestation",
+                    "Conditions de paiement et mentions complémentaires",
+                  ][i]
+                }
+                <textarea
+                  required={i !== 3}
+                  maxLength={350}
+                  value={doc[field]}
+                  onChange={(e) => set({ ...doc, [field]: e.target.value })}
+                />
+              </label>
+            ),
+          )}
+          <div className="duo">
+            {(["quantity", "price", "tax"] as const).map((field, i) => (
+              <label key={field}>
+                {["Quantité", "Prix HT", "TVA (%)"][i]}
+                <input
+                  required
+                  type="number"
+                  step={i ? ".01" : "1"}
+                  min={i ? 0 : 1}
+                  max={[999, 999999, 100][i]}
+                  key={doc.source || "new"}
+                  defaultValue={doc[field]}
+                  onChange={(e) =>
+                    set({ ...doc, [field]: Number(e.target.value) })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <strong>
+            Total TTC · {totals.gross.toFixed(2)} {s.currency}
+          </strong>
+          <small>
+            Vérifie la TVA, les mentions obligatoires et la numérotation avant
+            usage. Seul le récapitulatif est conservé.
+          </small>
+          {error && <p role="alert">{error}</p>}
+          <button disabled={pending || busy} className="primary">
+            Télécharger le PDF
+          </button>
+        </form>
+      </details>
+    </>
   );
 }
 

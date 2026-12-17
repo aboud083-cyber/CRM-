@@ -53,16 +53,23 @@ export function Calendar({
   show: (r: Row) => void;
   zone: string;
 }) {
+  const [week, W] = useState(false),
+    [meetings, R] = useState(false);
   const [chosen, set] = useState(day),
     month = chosen.slice(0, 7);
   const first = month + "-01",
     start = shift(first, -((new Date(first).getUTCDay() + 6) % 7));
   const agenda = rows
-    .filter((r) => r.due && !r.done)
+    .filter((r) => r.due && !r.done && (!meetings || r.time))
     .sort((a, b) => (a.time || "z").localeCompare(b.time || "z"));
   const counts = new Map<string, number>();
   for (const r of agenda) counts.set(r.due!, 1 + (counts.get(r.due!) || 0));
-  const list = agenda.filter((r) => r.due === chosen);
+  const monday = shift(chosen, -((new Date(chosen).getUTCDay() + 6) % 7));
+  const list = agenda
+    .filter((r) =>
+      week ? r.due! >= monday && r.due! <= shift(monday, 6) : r.due === chosen,
+    )
+    .sort((a, b) => a.due!.localeCompare(b.due!));
   return (
     <div className="dashboard">
       <section>
@@ -71,12 +78,30 @@ export function Calendar({
           today={day}
           select={(m) => set(m === day.slice(0, 7) ? day : m + "-01")}
         />
+        <div className="switches">
+          <button aria-pressed={!week} onClick={() => W(false)}>
+            Mois
+          </button>
+          <button aria-pressed={week} onClick={() => W(true)}>
+            Semaine
+          </button>
+          <button aria-pressed={meetings} onClick={() => R(!meetings)}>
+            RDV uniquement
+          </button>
+        </div>
+        {week && (
+          <div className="bar">
+            <button onClick={() => set(shift(chosen, -7))}>← 7 jours</button>
+            <button onClick={() => set(day)}>Aujourd’hui</button>
+            <button onClick={() => set(shift(chosen, 7))}>7 jours →</button>
+          </div>
+        )}
         <div className="days">
           {["Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di"].map((x) => (
             <small key={x}>{x}</small>
           ))}
-          {Array.from({ length: 42 }, (_, i) => {
-            const d = shift(start, i);
+          {Array.from({ length: week ? 7 : 42 }, (_, i) => {
+            const d = shift(week ? monday : start, i);
             return (
               <button
                 key={d}
@@ -101,17 +126,42 @@ export function Calendar({
             timeZone: "UTC",
           })}
         </h2>
-        <small>{zone}</small>
+        <small>
+          {week ? "Semaine du " + monday + " · " : ""}
+          {zone}
+        </small>
         {list.map((r) => (
           <button className="line" key={r.id} onClick={() => show(r)}>
             <em>{r.time || r.kind}</em>
             <div className="grow">
+              {week && (
+                <small>
+                  {new Date(r.due!).toLocaleDateString("fr-FR", {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "short",
+                    timeZone: "UTC",
+                  })}
+                </small>
+              )}
               {r.name}
-              <small>{r.owner}</small>
+              <small>
+                {r.owner}{" "}
+                {r.time &&
+                agenda.some(
+                  (x) =>
+                    x.id !== r.id &&
+                    x.due === r.due &&
+                    x.owner === r.owner &&
+                    x.time === r.time,
+                )
+                  ? " · Conflit horaire"
+                  : ""}
+              </small>
             </div>
           </button>
         ))}
-        {!list.length && <p>Journée libre</p>}
+        {!list.length && <p>{week ? "Semaine libre" : "Journée libre"}</p>}
         <button className="primary appointment" onClick={() => add(chosen)}>
           <Plus />
           Nouveau rendez-vous
