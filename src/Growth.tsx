@@ -41,7 +41,7 @@ export function Prospects({ s, day, show }: Props) {
             <div className="grow">
               <strong>{r.name}</strong>
               <small>
-                {r.owner} · {last} · {count} dossier(s) ouvert(s)
+                {r.owner} · {last} · {count} projet(s) ouvert(s)
               </small>
             </div>
             <em>

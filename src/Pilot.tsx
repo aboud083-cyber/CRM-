@@ -4,9 +4,9 @@ import { answer, notices, restricted } from "./lib/pilot";
 import { summary, type Row, type Space } from "./lib/model";
 const suggestions = [
   "Relances du jour",
-  "Dossiers prioritaires",
+  "Projets prioritaires",
   "Rendez-vous",
-  "Dossiers sans suite",
+  "Projets sans suite",
   "Potentiel du mois",
 ];
 type Props = { s: Space; day: string; show: (r: Row) => void };
@@ -130,7 +130,14 @@ export function Inbox({
           <button className="grow" onClick={() => show(r)}>
             {r.name}
             <small>
-              {[r.kind, r.due, r.time, r.owner].filter(Boolean).join(" · ")}
+              {[
+                r.kind === "Dossiers" ? "Projets" : r.kind,
+                r.due,
+                r.time,
+                r.owner,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </small>
           </button>
           {read ? (

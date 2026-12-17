@@ -118,6 +118,8 @@ export async function testBrowser(pg, uid) {
     await p.locator("[name=email]").fill(n + "@example.com");
     await p.locator("[name=password]").fill("test-only");
     await click(p, "Connexion");
+    await click(p, "Paramètres");
+    await click(p, "Application");
     await click(p, "Abonnement");
     await p.getByText(/14 jours d’essai restants/).waitFor();
     assert.equal(await p.getByText(/Espace propriétaire/).count(), 0);
@@ -167,6 +169,22 @@ export async function testBrowser(pg, uid) {
     await click(reader, "Retour à mes espaces privés");
     await click(reader, "Contacts");
     assert.equal(await reader.getByText("Partagé", { exact: true }).count(), 0);
+    const dev = await login(3);
+    await dev.getByRole("button", { name: /Atelier.*Développeur/ }).click();
+    await dev.getByText("Projet Alpha", { exact: true }).click();
+    assert.equal(
+      await dev
+        .locator("nav")
+        .getByText(/Équipes|Finances|Performance|Abonnement|Pilotage/)
+        .count(),
+      0,
+    );
+    await click(dev, "+ Tâche");
+    await dev.getByLabel("Nom", { exact: true }).fill("Validation technique");
+    await click(dev, "Enregistrer");
+    await dev.locator("dialog").waitFor({ state: "hidden" });
+    await click(dev, "Tâches");
+    await dev.getByText("Validation technique", { exact: true }).waitFor();
     console.log("Deux sessions et séparation privé/partagé vérifiées");
   } finally {
     await b.close();

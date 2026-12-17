@@ -2,7 +2,7 @@
 
 Prototype React et TypeScript en français. Utiliser Node 24 et npm. Exécuter `npm ci` puis `npm run dev`. Sans variables Supabase, le serveur de développement démarre en démo locale. Les données fictives restent dans localStorage sous la clé sillage-v1. Utiliser un seul onglet et aucune donnée réelle.
 
-Dans Aujourd’hui, ouvrir une tâche ou ajouter un contact. Depuis la fiche, créer un dossier puis une tâche. Les paramètres permettent de nommer les étapes et de définir une tâche automatique. Les deux dernières étapes correspondent au succès et à l’échec. La devise est un libellé commun sans conversion. Pour le CSV UTF-8, utiliser les colonnes Nom,Email,Téléphone,Étiquette dans cet ordre. Les doublons potentiels par courriel ou, à défaut, nom sont ignorés.
+Dans Aujourd’hui, ouvrir une tâche ou ajouter un contact. Depuis la fiche, créer un projet puis une tâche. Les paramètres permettent de nommer les étapes et de définir une tâche automatique. Les deux dernières étapes correspondent au succès et à l’échec. La devise est un libellé commun sans conversion. Pour le CSV UTF-8, utiliser les colonnes Nom,Email,Téléphone,Étiquette dans cet ordre. Les doublons potentiels par courriel ou, à défaut, nom sont ignorés.
 
 ## Vérification
 
@@ -22,15 +22,23 @@ Chaque compte possède un document JSON privé avec contrôle de révision. Les 
 
 - **Contacts** propose de relier les anciens imports. Les nouveaux imports associent automatiquement une fiche sans lien si son étiquette correspond au nom d’une seule organisation active dans le même espace. La comparaison ignore la casse et les espaces extérieurs.
 - **Calendrier** affiche les échéances et permet de créer un rendez-vous sous forme de tâche avec heure locale du fuseau de l’espace. Aucun message ni invitation externe ne part.
-- **Dossiers → Kanban** permet de déplacer une carte entre étapes ou de sélectionner l’étape au clavier ou sur mobile. Passer en étape gagnée enregistre la date du jour par défaut.
+- **Projets → Kanban** permet de déplacer une carte entre étapes ou de sélectionner l’étape au clavier ou sur mobile. Passer en étape gagnée enregistre la date du jour par défaut.
 - **Performance** suit les ventes actuellement gagnées par mois de signature et les objectifs mensuels de l’espace. Le pipeline affiche les montants actuels par étape. Une réouverture ou un archivage modifie les totaux. Les ventes sans date sont à compléter. Ces chiffres ne mesurent pas les encaissements.
 
 ## Suivi et notifications
 
-- **Suivi** permet de filtrer les fiches de l’espace actif. Le potentiel mensuel additionne les montants des dossiers ouverts à échéance dans le mois, sans estimer la probabilité de vente.
-- **Synthèse et prochaine action** sur les contacts, organisations et dossiers reprend jusqu’à dix entrées datées. Les suggestions utilisent des modèles locaux. La validation enregistre un brouillon dans l’historique ou ouvre une tâche à compléter. Aucun courriel ne part.
-- **Notifications** dans l’application regroupe les tâches ouvertes et les dossiers ouverts jusqu’à demain inclus. Les heures de rendez-vous utilisent le fuseau de l’espace. L’état lu est enregistré par échéance et change quand elle passe en retard.
-- **Paramètres** permet d’activer les relances des dossiers ouverts en retard, y compris les anciens. Le contrôle a lieu lors des sauvegardes et à l’ouverture de l’espace, puis chaque minute en dehors des fenêtres de saisie. L’application fermée, le traitement attend la prochaine ouverture. Une tâche déjà créée pour la même date et le même dossier ne sera pas recréée, même si elle est terminée ou archivée. Vérifier les oppositions avant de contacter une personne.
+- **Suivi** permet de filtrer les fiches de l’espace actif. Le potentiel mensuel additionne les montants des projets ouverts à échéance dans le mois, sans estimer la probabilité de vente.
+- **Synthèse et prochaine action** sur les contacts, organisations et projets reprend jusqu’à dix entrées datées. Les suggestions utilisent des modèles locaux. La validation enregistre un brouillon dans l’historique ou ouvre une tâche à compléter. Aucun courriel ne part.
+- **Notifications** dans l’application regroupe les tâches ouvertes et les projets ouverts jusqu’à demain inclus. Les heures de rendez-vous utilisent le fuseau de l’espace. L’état lu est enregistré par échéance et change quand elle passe en retard.
+- **Paramètres** permet d’activer les relances des projets ouverts en retard, y compris les anciens. Le contrôle a lieu lors des sauvegardes et à l’ouverture de l’espace, puis chaque minute en dehors des fenêtres de saisie. L’application fermée, le traitement attend la prochaine ouverture. Une tâche déjà créée pour la même date et le même projet ne sera pas recréée, même si elle est terminée ou archivée. Vérifier les oppositions avant de contacter une personne.
+
+## Projets et droits
+
+Appliquer [005_projects.sql](supabase/migrations/005_projects.sql) après les migrations précédentes. Ce script remplace la fonction de la migration 002. Ne pas rejouer 002 seule ensuite. Les projets conservent les identifiants et les liens des anciennes fiches.
+
+Le rôle Développeur reçoit le nom et l’étape de chaque projet non archivé et uniquement ses propres tâches, historique compris. Ne pas inscrire d’informations confidentielles dans ces champs. Les données commerciales des projets, les pièces jointes, le personnel et les paramètres de l’application sont exclus. Les autres rôles conservent leur périmètre de données.
+
+Dans Calendrier, sélectionner plusieurs projets ou « Sans projet ». Dans Paramètres, les préférences personnelles sont enregistrées par compte sur cet appareil. Application regroupe la configuration de l’espace et l’accès à l’abonnement du compte pour les administrateurs.
 
 ## Équipes
 
@@ -41,7 +49,7 @@ Sur un projet avec la première migration appliquée, appliquer uniquement [002_
 3. Dans **Paramètres**, choisir une couleur et un logo puis enregistrer. L’image est redimensionnée dans le navigateur.
 4. Retourner dans **Équipes** pour actualiser les données de l’équipe, gérer les membres ou retrouver les espaces privés. Après rechargement du navigateur, sélectionner de nouveau l’équipe. Le serveur vérifie les droits à chaque opération. Les modifications concurrentes sont rejetées. Les notifications lues en équipe sont propres à la session.
 
-Les administrateurs gèrent toute l’équipe sauf leur propre rôle. Les responsables gèrent les fiches et les affectations. Les collaborateurs reçoivent uniquement leurs propres fiches et ne peuvent pas se réaffecter un dossier. Pour leur attribuer un dossier lié, leur attribuer d’abord les fiches parentes. Les lecteurs peuvent consulter toutes les fiches. Le retrait d’un membre ou son passage en lecture seule transfère ses fiches à l’administrateur qui effectue le changement. Les restrictions d’import et d’export concernent les commandes CSV de l’interface. Tout utilisateur peut copier les données qu’il a le droit de lire.
+Les administrateurs gèrent toute l’équipe sauf leur propre rôle. Les responsables gèrent les fiches et les affectations. Les collaborateurs reçoivent uniquement leurs propres fiches et ne peuvent pas se réaffecter un projet. Pour leur attribuer un projet lié, leur attribuer d’abord les fiches parentes. Les lecteurs peuvent consulter toutes les fiches. Le retrait d’un membre ou son passage en lecture seule transfère ses fiches à l’administrateur qui effectue le changement. Les restrictions d’import et d’export concernent les commandes CSV de l’interface. Tout utilisateur peut copier les données qu’il a le droit de lire.
 
 Les espaces partagés utilisent des documents JSON versionnés et une fonction PostgreSQL contrôlée. Tester sur une équipe fictive avant usage réel. Les données privées restent disponibles sans la migration. Les équipes ne sont pas disponibles en démo hors ligne.
 
@@ -66,13 +74,13 @@ Tests supplémentaires avec npm run test:services pour les fournisseurs simulés
 ## Devis et facturation
 
 
-1. Ouvrir un dossier actif puis « Devis et facture PDF ». Enregistrer une référence unique par type et par espace. Vérifier le retour dans la fiche après téléchargement pour confirmer la sauvegarde. La devise est verrouillée dès le premier devis ou facture.
+1. Ouvrir un projet actif puis « Devis et facture PDF ». Enregistrer une référence unique par type et par espace. Vérifier le retour dans la fiche après téléchargement pour confirmer la sauvegarde. La devise est verrouillée dès le premier devis ou facture.
 2. Choisir « Transformer en facture » sur un devis enregistré. Vérifier les coordonnées, le montant et la date limite proposée à 30 jours. Donner une nouvelle référence. Un devis peut être converti une fois. Les anciens documents restent de simples résumés.
-3. Dans Finances, choisir une période d’émission ou une carte pour filtrer les documents. Le taux indique la part encaissée du TTC facturé sur cette sélection de dates, y compris les versements ultérieurs. La recherche filtre la liste uniquement. Les archives restent incluses dans les soldes. Restaurer le dossier pour y ajouter un paiement.
+3. Dans Finances, choisir une période d’émission ou une carte pour filtrer les documents. Le taux indique la part encaissée du TTC facturé sur cette sélection de dates, y compris les versements ultérieurs. La recherche filtre la liste uniquement. Les archives restent incluses dans les soldes. Restaurer le projet pour y ajouter un paiement.
 4. Enregistrer chaque paiement manuellement après vérification. Il n’y a ni prélèvement bancaire ni annulation automatique. Les notifications internes apparaissent la veille, le jour de l’échéance puis chaque jour de retard jusqu’au règlement. Aucun message n’est envoyé au client.
 5. Le calendrier propose une vue hebdomadaire et un filtre sur les tâches avec heure. Un avertissement signale deux rendez-vous au même horaire pour le même responsable.
 
-Les documents et les versements sont enregistrés dans le JSON du dossier. Les commandes financières sont réservées dans l’interface aux administrateurs et responsables. Les droits Supabase restent ceux des dossiers, sans cloisonnement financier distinct. Les membres ayant accès aux données du dossier ont également accès à ses documents. Cet outil de suivi ne remplace pas un système de comptabilité certifié.
+Les documents et les versements sont enregistrés dans le JSON du projet. Les commandes financières sont réservées dans l’interface aux administrateurs et responsables. Les droits Supabase restent ceux des projets, sans cloisonnement financier distinct. Les membres ayant accès aux données du projet ont également accès à ses documents. Cet outil de suivi ne remplace pas un système de comptabilité certifié.
 
 ## Documents et activité
 

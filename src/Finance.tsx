@@ -101,7 +101,7 @@ export function Finance({
             {filter === 4 ? invoices.length : quotes.length})
           </button>
           <input
-            placeholder="Client, dossier, référence…"
+            placeholder="Client, projet, référence…"
             value={q}
             onChange={(e) => Q(e.target.value)}
           />

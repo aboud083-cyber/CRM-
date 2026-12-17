@@ -5,6 +5,7 @@ import { blank, type Space } from "./lib/model";
 export const roles = {
   admin: "Administrateur",
   manager: "Responsable",
+  developer: "Développeur",
   agent: "Collaborateur",
   reader: "Lecteur",
 };
@@ -43,11 +44,13 @@ export function encodeTeam(t: Team, s: Space) {
   return {
     ...s,
     seenAlerts: t.doc.seenAlerts,
-    rows: s.rows.map((r) => {
-      const owner = ids.get(r.owner);
-      if (!owner) throw Error("Responsable requis.");
-      return { ...r, owner };
-    }),
+    rows: s.rows
+      .filter((r) => t.role !== "developer" || r.kind === "Tâches")
+      .map((r) => {
+        const owner = ids.get(r.owner);
+        if (!owner) throw Error("Responsable requis.");
+        return { ...r, owner };
+      }),
   };
 }
 const options = Object.entries(roles).map(([v, label]) => (

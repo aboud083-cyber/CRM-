@@ -53,7 +53,8 @@ export default async function handle(req, res) {
         op: "load",
         args: { team },
       });
-      if (!data || data.role === "reader") return fail(403, "Accès refusé");
+      if (!data || ["reader", "developer"].includes(data.role))
+        return fail(403, "Accès refusé");
       space = data.doc;
     } else if (Number.isInteger(index) && index >= 0) {
       const { data } = await client

@@ -56,10 +56,10 @@ import {
   type Kind,
 } from "./lib/model";
 const kinds: Kind[] = ["Contacts", "Organisations", "Dossiers", "Tâches"];
-const singular = ["contact", "organisation", "dossier", "tâche"];
+const singular = ["contact", "organisation", "projet", "tâche"];
 const pages = [
   "Aujourd’hui",
-  ...kinds,
+  ...kinds.map((k) => (k === "Dossiers" ? "Projets" : k)),
   "Paramètres",
   "Calendrier",
   "Performance",
@@ -123,13 +123,14 @@ export default function App({
   save: (v: Space[]) => Promise<void>;
   logout?: () => void;
 }) {
+  const personalKey = (key: string) => (user ? key + ":" + user : key);
   const [compact, collapse] = useState(
-    (localStorage.getItem("sawda-compact") ??
+    (localStorage.getItem(personalKey("sawda-compact")) ??
       localStorage.getItem("voltane-compact")) === "1",
   );
   const [hidden, hide] = useState(
     (
-      (localStorage.getItem("sawda-widgets") ??
+      (localStorage.getItem(personalKey("sawda-widgets")) ??
         localStorage.getItem("voltane-widgets")) ||
       ""
     ).split(","),
@@ -154,6 +155,7 @@ export default function App({
   const [team, setTeam] = useState<Team>();
   const [seenTeam, mark] = useState<string[]>([]);
   const role = team?.role ?? "admin",
+    developer = role === "developer",
     admin = role === "admin",
     write = role !== "reader",
     manage = admin || role === "manager";
@@ -204,6 +206,8 @@ export default function App({
   const active = by(detail);
   const kind = kinds[page - 1];
   const editing = edit && kinds.indexOf(edit.kind);
+  const projectOnly = developer && active?.kind === "Dossiers";
+  const [settings, settingsTab] = useState("personal");
   function close() {
     E(undefined);
     V("");
@@ -214,6 +218,7 @@ export default function App({
   function go(p: number, f = "") {
     L(50);
     close();
+    if (p === 5) settingsTab("personal");
     P(p);
     F(f);
     Q("");
@@ -223,7 +228,7 @@ export default function App({
     J("");
   }
   function add(k: Kind, link?: string, appointment?: string) {
-    if (!write) return;
+    if (!write || (developer && k !== "Tâches")) return;
     close();
     E({
       id: id(),
@@ -413,7 +418,7 @@ export default function App({
     "En retard": overdue,
     "Pour aujourd’hui": due,
     "Sans prochaine action": missing,
-    "Dossiers ouverts": open,
+    "Projets ouverts": open,
     "À traiter": [...overdue, ...due],
     Archives: s.rows.filter((r) => r.kind === kind && r.archived),
   };
@@ -440,7 +445,9 @@ export default function App({
       <div
         key={r.id}
         className="line"
-        draggable={write && page === 3 && board && !pending && !r.archived}
+        draggable={
+          !developer && write && page === 3 && board && !pending && !r.archived
+        }
         onPointerDown={() => {
           pressedCard.current = r.id;
         }}
@@ -471,6 +478,12 @@ export default function App({
           <small>
             {[
               r.time,
+              r.kind === "Dossiers"
+                ? rows.filter((t) => t.link === r.id && t.done).length +
+                  "/" +
+                  rows.filter((t) => t.link === r.id).length +
+                  " tâches terminées"
+                : null,
               parent?.name,
               by(parent?.link)?.name,
               r.amount != null ? r.amount + " " + s.currency : null,
@@ -486,7 +499,7 @@ export default function App({
           <select
             aria-label="Étape"
             value={r.stage}
-            disabled={!write || pending}
+            disabled={!write || developer || pending}
             onChange={(e) =>
               update({ ...r, stage: +e.target.value }, "Étape modifiée")
             }
@@ -563,11 +576,13 @@ export default function App({
     });
   const blocked = (r: Row) => restricted(r, by);
   const [query, setQuery] = useState("");
-  const [light, setLight] = useState(localStorage.getItem("theme") === "day");
+  const [light, setLight] = useState(
+    localStorage.getItem(personalKey("theme")) === "day",
+  );
   useEffect(() => {
     document.body.classList.toggle("day", light);
-    localStorage.setItem("theme", light ? "day" : "night");
-  }, [light]);
+    localStorage.setItem(personalKey("theme"), light ? "day" : "night");
+  }, [light, user]);
   function finder() {
     setQuery("");
     A("find");
@@ -646,7 +661,17 @@ export default function App({
           />
         )}
         {team ? (
-          <button className="switch" onClick={() => go(10)}>
+          <button
+            className="switch"
+            onClick={() => {
+              if (developer) {
+                setTeam(undefined);
+                mark([]);
+                go(0);
+              } else go(10);
+            }}
+            title={developer ? "Retour à mes espaces privés" : undefined}
+          >
             <UsersRound />
             <span className="grow">
               {s.name}
@@ -682,11 +707,11 @@ export default function App({
           </label>
         )}
         <nav>
-          {[0, 4, 6, 8, 13, 1, 2, 3, 11, 7, 14, 12, 10, 15, 5]
+          {[0, 3, 4, 6, 8, 13, 1, 2, 11, 7, 14, 12, 10, 15, 5]
             .filter(
               (i) =>
-                (i !== 12 || manage) &&
-                (i !== 5 || admin) &&
+                (!developer || [0, 3, 4, 6, 5].includes(i)) &&
+                (![7, 12, 14].includes(i) || manage) &&
                 (i !== 8 || write),
             )
             .map((i) => {
@@ -707,14 +732,6 @@ export default function App({
                 </button>
               );
             })}
-          <button
-            title={accountLabel}
-            aria-label={accountLabel}
-            onClick={account}
-          >
-            <Wallet />
-            {accountLabel}
-          </button>
         </nav>
         <footer>
           {logout ? (
@@ -736,7 +753,10 @@ export default function App({
             aria-label="Réduire le menu"
             aria-pressed={compact}
             onClick={() => {
-              localStorage.setItem("sawda-compact", compact ? "0" : "1");
+              localStorage.setItem(
+                personalKey("sawda-compact"),
+                compact ? "0" : "1",
+              );
               collapse(!compact);
             }}
           >
@@ -772,7 +792,7 @@ export default function App({
           >
             {light ? <Moon /> : <Sun />}
           </button>
-          {write && page < 5 && (
+          {write && page < 5 && (!developer || page === 4) && (
             <button className="primary" onClick={() => add(kind || "Contacts")}>
               <Plus />
               Ajouter {page === 2 || page === 4 ? "une" : "un"}{" "}
@@ -796,7 +816,10 @@ export default function App({
                           ? hidden.filter((t) => t !== x)
                           : [...hidden, x];
                         hide(next);
-                        localStorage.setItem("sawda-widgets", next.join(","));
+                        localStorage.setItem(
+                          personalKey("sawda-widgets"),
+                          next.join(","),
+                        );
                       }}
                     />
                     {x}
@@ -893,8 +916,8 @@ export default function App({
               </section>
               <section>
                 <div className="bar">
-                  <h2>Dossiers prioritaires</h2>
-                  <button aria-label="Tous les dossiers" onClick={() => go(3)}>
+                  <h2>Projets prioritaires</h2>
+                  <button aria-label="Tous les projets" onClick={() => go(3)}>
                     <ArrowUpRight />
                   </button>
                 </div>
@@ -961,7 +984,8 @@ export default function App({
             change={(next) => {
               setTeam(next);
               mark([]);
-              go(10);
+              go(next?.role === "developer" ? 3 : 10);
+              K(false);
             }}
           />
         ) : page === 8 ? (
@@ -982,7 +1006,7 @@ export default function App({
             day={d}
             zone={s.zone}
             show={show}
-            add={(date) => add("Tâches", undefined, date)}
+            add={(date, project) => add("Tâches", project, date)}
           />
         ) : page === 7 ? (
           <Analytics
@@ -994,104 +1018,155 @@ export default function App({
           />
         ) : page === 5 ? (
           <section key={index}>
-            <h2>Configuration de l’espace</h2>
-
-            <form onSubmit={submit}>
-              <label>
-                Nom
-                <input name="name" defaultValue={s.name} required />
-              </label>
-              <Branding s={s} />
-              <h3>Automatisations</h3>
-              <label>
-                Relance après inactivité (jours)
-                <input
-                  type="number"
-                  min="0"
-                  max="3650"
-                  name="idleDays"
-                  defaultValue={s.idleDays || 0}
-                />
-              </label>
-              <label>
-                Seuil des opportunités importantes ({s.currency})
-                <input
-                  type="number"
-                  min="0"
-                  step=".01"
-                  name="bigDeal"
-                  defaultValue={s.bigDeal || 0}
-                />
-              </label>
-              <label>
-                Fuseau horaire
-                <select name="zone" defaultValue={s.zone}>
-                  {Intl.supportedValuesOf("timeZone").map((z) => (
-                    <option key={z}>{z}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Devise
-                <select
-                  disabled={s.rows.some((r) => r.bills?.length)}
-                  name="currency"
-                  defaultValue={s.currency}
-                >
-                  {Intl.supportedValuesOf("currency").map((z) => (
-                    <option key={z}>{z}</option>
-                  ))}
-                </select>
-              </label>
-              <h3>Étapes du pipeline</h3>
-              {s.stages.map((x, i) => (
-                <input key={i} name={"stage" + i} defaultValue={x} required />
-              ))}
-              <h3>Poids des priorités</h3>
-              {[
-                "Retard",
-                "Échéance sous 7 jours",
-                "Inactivité de 14 jours",
-                "Priorité haute",
-              ].map((x, i) => (
-                <label key={i}>
-                  {x}
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    required
-                    name={"w" + i}
-                    defaultValue={s.weights[i]}
-                  />
-                </label>
-              ))}
-              <label>
-                Tâche automatique à chaque entrée en étape ouverte
-                <input
-                  name="rule"
-                  defaultValue={s.rule}
-                  placeholder="Vide pour désactiver"
-                />
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  name="overdueRule"
-                  defaultChecked={s.overdueRule}
-                />{" "}
-                Créer une relance par dossier ouvert en retard
-              </label>
-
-              <button className="primary" disabled={pending}>
-                Enregistrer
+            <div className="switches">
+              <button
+                aria-pressed={settings === "personal"}
+                onClick={() => settingsTab("personal")}
+              >
+                Personnel
               </button>
-              {!team && (
-                <button type="button" onClick={() => A("space")}>
-                  Nouvel espace
+              {admin && (
+                <button
+                  aria-pressed={settings === "app"}
+                  onClick={() => settingsTab("app")}
+                >
+                  Application
                 </button>
               )}
-            </form>
+            </div>
+            {!admin || settings === "personal" ? (
+              <>
+                <h2>Préférences personnelles</h2>
+                <p>{self}</p>
+                <button onClick={() => setLight(!light)}>
+                  Thème · {light ? "Clair" : "Sombre"}
+                </button>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={compact}
+                    onChange={(e) => {
+                      collapse(e.target.checked);
+                      localStorage.setItem(
+                        personalKey("sawda-compact"),
+                        e.target.checked ? "1" : "0",
+                      );
+                    }}
+                  />{" "}
+                  Menu compact
+                </label>
+              </>
+            ) : (
+              <>
+                <button onClick={account}>
+                  <Wallet />
+                  {accountLabel}
+                </button>
+                <h2>Configuration de l’espace</h2>
+
+                <form onSubmit={submit}>
+                  <label>
+                    Nom
+                    <input name="name" defaultValue={s.name} required />
+                  </label>
+                  <Branding s={s} />
+                  <h3>Automatisations</h3>
+                  <label>
+                    Relance après inactivité (jours)
+                    <input
+                      type="number"
+                      min="0"
+                      max="3650"
+                      name="idleDays"
+                      defaultValue={s.idleDays || 0}
+                    />
+                  </label>
+                  <label>
+                    Seuil des opportunités importantes ({s.currency})
+                    <input
+                      type="number"
+                      min="0"
+                      step=".01"
+                      name="bigDeal"
+                      defaultValue={s.bigDeal || 0}
+                    />
+                  </label>
+                  <label>
+                    Fuseau horaire
+                    <select name="zone" defaultValue={s.zone}>
+                      {Intl.supportedValuesOf("timeZone").map((z) => (
+                        <option key={z}>{z}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Devise
+                    <select
+                      disabled={s.rows.some((r) => r.bills?.length)}
+                      name="currency"
+                      defaultValue={s.currency}
+                    >
+                      {Intl.supportedValuesOf("currency").map((z) => (
+                        <option key={z}>{z}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <h3>Étapes du pipeline</h3>
+                  {s.stages.map((x, i) => (
+                    <input
+                      key={i}
+                      name={"stage" + i}
+                      defaultValue={x}
+                      required
+                    />
+                  ))}
+                  <h3>Poids des priorités</h3>
+                  {[
+                    "Retard",
+                    "Échéance sous 7 jours",
+                    "Inactivité de 14 jours",
+                    "Priorité haute",
+                  ].map((x, i) => (
+                    <label key={i}>
+                      {x}
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        required
+                        name={"w" + i}
+                        defaultValue={s.weights[i]}
+                      />
+                    </label>
+                  ))}
+                  <label>
+                    Tâche automatique à chaque entrée en étape ouverte
+                    <input
+                      name="rule"
+                      defaultValue={s.rule}
+                      placeholder="Vide pour désactiver"
+                    />
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      name="overdueRule"
+                      defaultChecked={s.overdueRule}
+                    />{" "}
+                    Créer une relance par projet ouvert en retard
+                  </label>
+
+                  <button className="primary" disabled={pending}>
+                    Enregistrer
+                  </button>
+                  {!team && (
+                    <button type="button" onClick={() => A("space")}>
+                      Nouvel espace
+                    </button>
+                  )}
+                </form>
+              </>
+            )}
           </section>
         ) : (
           <section>
@@ -1133,7 +1208,7 @@ export default function App({
                   </button>
                 </>
               )}
-              {page === 3 && (
+              {page === 3 && !developer && (
                 <>
                   <select
                     aria-label="Filtrer par étape"
@@ -1251,7 +1326,9 @@ export default function App({
                   <button className="line" key={r.id} onClick={() => show(r)}>
                     <div className="grow">
                       {r.name}
-                      <small>{r.kind}</small>
+                      <small>
+                        {r.kind === "Dossiers" ? "Projets" : r.kind}
+                      </small>
                     </div>
                     <ArrowUpRight />
                   </button>
@@ -1302,7 +1379,7 @@ export default function App({
                     }
                   />
                 )}
-                {write && !active.archived && (
+                {write && !developer && !active.archived && (
                   <Reach
                     recipient={[
                       active,
@@ -1329,7 +1406,7 @@ export default function App({
                   ?.reasons.map((x) => (
                     <p key={x}>{x}</p>
                   ))}
-                {write && (
+                {write && !projectOnly && (
                   <div className="toolbar">
                     <button
                       onClick={() => {
@@ -1351,14 +1428,14 @@ export default function App({
                         Terminer
                       </button>
                     )}
-                    {active.kind !== "Tâches" && (
+                    {active.kind !== "Tâches" && active.kind !== "Dossiers" && (
                       <button onClick={() => add("Tâches", active.id)}>
                         + Tâche
                       </button>
                     )}
                     {["Contacts", "Organisations"].includes(active.kind) && (
                       <button onClick={() => add("Dossiers", active.id)}>
-                        + Dossier
+                        + Projet
                       </button>
                     )}
                     <button
@@ -1373,7 +1450,27 @@ export default function App({
                     </button>
                   </div>
                 )}
-                {rows.filter((r) => r.link === active.id).map(line)}
+                {active.kind === "Dossiers" ? (
+                  <section>
+                    <h3>Tâches du projet</h3>
+                    {write && !active.archived && (
+                      <button onClick={() => add("Tâches", active.id)}>
+                        + Tâche
+                      </button>
+                    )}
+                    {rows
+                      .filter((r) => r.link === active.id)
+                      .sort((a, b) =>
+                        (a.due || "z").localeCompare(b.due || "z"),
+                      )
+                      .map(line)}
+                    {!rows.some((r) => r.link === active.id) && (
+                      <p>Aucune tâche</p>
+                    )}
+                  </section>
+                ) : (
+                  rows.filter((r) => r.link === active.id).map(line)
+                )}
                 {manage && !active.archived && active.kind === "Dossiers" && (
                   <Documents
                     lock={lock}
@@ -1387,6 +1484,7 @@ export default function App({
                   />
                 )}
                 {write &&
+                  !developer &&
                   !active.archived &&
                   !blocked(active) &&
                   active.kind !== "Tâches" && (
@@ -1417,32 +1515,35 @@ export default function App({
                       }
                     />
                   )}
-                {write && !active.archived && active.kind !== "Tâches" && (
-                  <Brief
-                    key={"brief-" + active.id}
-                    tasks={tasks.filter((t) => t.link === active.id)}
-                    r={active}
-                    day={d}
-                    pending={pending}
-                    blocked={blocked(active)}
-                    save={(text) => update(active, text, "Brouillon")}
-                    plan={(name) => {
-                      close();
-                      E({
-                        id: id(),
-                        kind: "Tâches",
-                        name,
-                        owner: active.owner,
-                        created: d,
-                        due: d,
-                        link: active.id,
-                        history: [],
-                      });
-                    }}
-                  />
-                )}
+                {write &&
+                  !developer &&
+                  !active.archived &&
+                  active.kind !== "Tâches" && (
+                    <Brief
+                      key={"brief-" + active.id}
+                      tasks={tasks.filter((t) => t.link === active.id)}
+                      r={active}
+                      day={d}
+                      pending={pending}
+                      blocked={blocked(active)}
+                      save={(text) => update(active, text, "Brouillon")}
+                      plan={(name) => {
+                        close();
+                        E({
+                          id: id(),
+                          kind: "Tâches",
+                          name,
+                          owner: active.owner,
+                          created: d,
+                          due: d,
+                          link: active.id,
+                          history: [],
+                        });
+                      }}
+                    />
+                  )}
                 <h3>Historique</h3>
-                {write && (
+                {write && !projectOnly && (
                   <form
                     key={active.id}
                     onSubmit={(e) => {
@@ -1563,7 +1664,7 @@ export default function App({
                     </label>
                     {editing !== 1 && (
                       <label>
-                        Fiche liée
+                        {editing === 3 ? "Projet ou fiche liée" : "Fiche liée"}
                         <select name="link" defaultValue={edit.link || ""}>
                           <option value="">Aucune</option>
                           {s.rows
@@ -1576,6 +1677,7 @@ export default function App({
                             )
                             .map((r) => (
                               <option key={r.id} value={r.id}>
+                                {r.kind === "Dossiers" ? "Projet · " : ""}
                                 {r.name}
                               </option>
                             ))}

@@ -49,7 +49,7 @@ export function Calendar({
 }: {
   rows: Row[];
   day: string;
-  add: (day: string) => void;
+  add: (day: string, project?: string) => void;
   show: (r: Row) => void;
   zone: string;
 }) {
@@ -59,11 +59,33 @@ export function Calendar({
     month = chosen.slice(0, 7);
   const first = month + "-01",
     start = shift(first, -((new Date(first).getUTCDay() + 6) % 7));
+  const projects = new Map(
+    rows.filter((r) => r.kind === "Dossiers").map((r) => [r.id, r.name]),
+  );
+  const [selected, select] = useState<string[]>([]),
+    [completed, include] = useState(false);
   const agenda = rows
-    .filter((r) => r.due && !r.done && (!meetings || r.time))
+    .filter(
+      (r) =>
+        r.due &&
+        (completed || !r.done) &&
+        (!meetings || r.time) &&
+        (!selected.length ||
+          selected.includes(
+            r.kind === "Dossiers"
+              ? r.id
+              : projects.has(r.link || "")
+                ? r.link!
+                : "",
+          )),
+    )
     .sort((a, b) => (a.time || "z").localeCompare(b.time || "z"));
-  const counts = new Map<string, number>();
-  for (const r of agenda) counts.set(r.due!, 1 + (counts.get(r.due!) || 0));
+  const dates = new Map<string, Row[]>();
+  for (const r of agenda) {
+    const entries = dates.get(r.due!) || [];
+    entries.push(r);
+    dates.set(r.due!, entries);
+  }
   const monday = shift(chosen, -((new Date(chosen).getUTCDay() + 6) % 7));
   const list = agenda
     .filter((r) =>
@@ -89,6 +111,34 @@ export function Calendar({
             RDV uniquement
           </button>
         </div>
+        <div className="switches project-filter">
+          <button aria-pressed={!selected.length} onClick={() => select([])}>
+            Tous les projets
+          </button>
+          {[...projects, ["", "Sans projet"]].map(([id, name]) => (
+            <button
+              key={id}
+              aria-pressed={selected.includes(id)}
+              onClick={() =>
+                select(
+                  selected.includes(id)
+                    ? selected.filter((x) => x !== id)
+                    : [...selected, id],
+                )
+              }
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <label>
+          <input
+            type="checkbox"
+            checked={completed}
+            onChange={(e) => include(e.target.checked)}
+          />{" "}
+          Inclure les tâches terminées
+        </label>
         {week && (
           <div className="bar">
             <button onClick={() => set(shift(chosen, -7))}>← 7 jours</button>
@@ -102,8 +152,10 @@ export function Calendar({
           ))}
           {Array.from({ length: week ? 7 : 42 }, (_, i) => {
             const d = shift(week ? monday : start, i);
+            const events = dates.get(d) || [];
             return (
               <button
+                title={events.map((r) => r.name).join("\n")}
                 key={d}
                 aria-label={d}
                 aria-pressed={d === chosen}
@@ -113,7 +165,13 @@ export function Calendar({
                 onClick={() => set(d)}
               >
                 {+d.slice(-2)}
-                {counts.has(d) && <b>{counts.get(d)}</b>}
+                {events.slice(0, 2).map((r) => (
+                  <span className="event-name" key={r.id}>
+                    {r.done ? "✓ " : r.kind === "Tâches" ? "• " : "◇ "}
+                    {r.name}
+                  </span>
+                ))}
+                {events.length > 2 && <b>+{events.length - 2}</b>}
               </button>
             );
           })}
@@ -132,7 +190,7 @@ export function Calendar({
         </small>
         {list.map((r) => (
           <button className="line" key={r.id} onClick={() => show(r)}>
-            <em>{r.time || r.kind}</em>
+            <em>{r.time || (r.kind === "Dossiers" ? "Projet" : "Tâche")}</em>
             <div className="grow">
               {week && (
                 <small>
@@ -146,6 +204,10 @@ export function Calendar({
               )}
               {r.name}
               <small>
+                {r.done ? "Terminée · " : ""}
+                {projects.has(r.link || "")
+                  ? projects.get(r.link!) + " · "
+                  : ""}
                 {r.owner}{" "}
                 {r.time &&
                 agenda.some(
@@ -162,7 +224,15 @@ export function Calendar({
           </button>
         ))}
         {!list.length && <p>{week ? "Semaine libre" : "Journée libre"}</p>}
-        <button className="primary appointment" onClick={() => add(chosen)}>
+        <button
+          className="primary appointment"
+          onClick={() =>
+            add(
+              chosen,
+              selected.length === 1 ? selected[0] || undefined : undefined,
+            )
+          }
+        >
           <Plus />
           Nouveau rendez-vous
         </button>

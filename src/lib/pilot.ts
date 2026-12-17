@@ -73,7 +73,7 @@ export function automate(space: Space, day: string): Space {
         {
           date: day,
           type: "Automatisation",
-          text: "Échéance du dossier dépassée le " + r.due,
+          text: "Échéance du projet dépassée le " + r.due,
         },
       ],
     });
@@ -169,10 +169,10 @@ export function answer(space: Space, day: string, question: string) {
     };
   }
   if (/sans suite|sans (prochaine )?action/.test(q))
-    return { title: "Dossiers ouverts sans tâche datée", list: missing };
+    return { title: "Projets ouverts sans tâche datée", list: missing };
   if (/priorit|risqu|perd/.test(q))
     return {
-      title: "Dossiers prioritaires",
+      title: "Projets prioritaires",
       list: ranked.map((x) => x.r),
     };
   if (/rendez|agenda|rdv/.test(q))

@@ -26,6 +26,12 @@ await pg.exec(
   "create role service_role;create table public.private_crm(id int)",
 );
 await pg.exec(fs.readFileSync("supabase/migrations/004_launch.sql", "utf8"));
+const projects = fs.readFileSync(
+  "supabase/migrations/005_projects.sql",
+  "utf8",
+);
+await pg.exec(projects);
+await pg.exec(projects);
 await pg.exec("set role authenticated");
 let team;
 async function call(n, op, args = {}) {
@@ -135,6 +141,46 @@ await pg.exec(
 );
 await assert.rejects(call(5, "accept", { id }), /invalide/);
 assert.equal((await call(5, "list")).teams.length, 0);
+await call(1, "role", { id: uid(3), role: "developer" });
+const full = await call(1, "load");
+full.doc.rows.push({
+  name: "Projet Alpha",
+  kind: "Dossiers",
+  id: "p",
+  owner: uid(1),
+  amount: 2450,
+  history: [],
+  stage: 0,
+  bills: [{ number: "secret" }],
+});
+await call(1, "save", full);
+const dev = await call(3, "load");
+assert.equal(dev.doc.rows.length, 1);
+assert.equal(dev.members.length, 1);
+assert.equal(dev.doc.rows[0].amount, undefined);
+assert.equal(dev.doc.rows[0].bills, undefined);
+await assert.rejects(
+  call(3, "invite", { role: "admin", email: "x@example.com" }),
+  /Administration/,
+);
+const task = {
+  name: "Livraison",
+  kind: "Tâches",
+  id: "t",
+  link: "p",
+  history: [],
+  owner: uid(3),
+};
+dev.doc.rows.push({ ...task, owner: uid(1) });
+await assert.rejects(call(3, "save", dev), /interdite/);
+dev.doc.rows[1] = task;
+dev.doc.rows[0].amount = 0;
+const saved = await call(3, "save", dev);
+assert.equal(saved.doc.rows.length, 2);
+assert.equal(
+  (await call(1, "load")).doc.rows.find((r) => r.id === "p").amount,
+  2450,
+);
 if (process.argv.includes("--browser"))
   await (await import("./team-browser.mjs")).testBrowser(pg, uid);
 await pg.close();

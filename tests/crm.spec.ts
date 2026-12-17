@@ -24,10 +24,10 @@ for (const width of [390, 1440])
     await nav();
     await btn("Contacts").click();
     await page.getByText("Alice Test").click();
-    await btn("+ Dossier").click();
+    await btn("+ Projet").click();
     await create("Projet test");
     await nav();
-    await btn("Dossiers").click();
+    await btn("Projets").click();
     await page.getByText("Projet test").click();
     await btn("+ Tâche").click();
     await create("Vérifier");
@@ -87,7 +87,7 @@ test("Calendrier, glisser-déposer et objectifs", async ({ page }) => {
   await expect(page.getByText("14:30")).toBeVisible();
   await click("7 jours →");
   await expect(page.getByText("14:30")).toHaveCount(0);
-  await click("Dossiers");
+  await click("Projets");
   await click("Kanban");
   const won = page.locator("article").nth(2);
   await page.locator("article .line").first().dragTo(won);
@@ -155,12 +155,13 @@ test("Activation des relances et rechargement", async ({ page }) => {
   await page.goto("/");
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
-  await click("Dossiers");
-  await click("Ajouter un dossier");
+  await click("Projets");
+  await click("Ajouter un projet");
   await page.getByLabel("Nom", { exact: true }).fill("Devis test");
   await page.getByLabel("Échéance", { exact: true }).fill("2020-01-01");
   await click("Enregistrer");
   await click("Paramètres");
+  await click("Application");
   await page.getByLabel(/Créer une relance/).check();
   await click("Enregistrer");
   await page.reload();
@@ -173,6 +174,7 @@ test("Identité graphique propre à chaque espace", async ({ page }) => {
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   await click("Paramètres");
+  await click("Application");
   await page.getByLabel("Couleur d’accent").selectOption("mint");
   await page.locator("input[type=file]").setInputFiles({
     name: "logo.png",
@@ -317,6 +319,8 @@ test("Vitrine, tarifs et aperçu propriétaire", async ({ page }) => {
   }
   await page.getByRole("button", { name: "Explorer la démo" }).first().click();
   await page.locator(".mobile").click();
+  await page.getByRole("button", { name: "Paramètres", exact: true }).click();
+  await page.getByRole("button", { name: "Application", exact: true }).click();
   await page.getByRole("button", { name: "Abonnement" }).click();
   await expect(
     page.getByText("Espace propriétaire", { exact: false }),
@@ -327,4 +331,24 @@ test("Vitrine, tarifs et aperçu propriétaire", async ({ page }) => {
   await page.getByLabel("Langue").selectOption("1");
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.locator("header h1")).toHaveText("Today");
+});
+test("Tâches par projet et filtre multiple du calendrier", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Projets");
+  await page.getByText("Refonte du site web", { exact: true }).click();
+  await click("+ Tâche");
+  await page.getByLabel("Nom", { exact: true }).fill("Recette fonctionnelle");
+  await click("Enregistrer");
+  await click("Calendrier");
+  const agenda = page.locator(".dashboard section").last();
+  await click("Refonte du site web");
+  await expect(agenda).toContainText("Recette fonctionnelle");
+  await expect(agenda).not.toContainText("Envoyer la proposition");
+  await click("Audit de performance");
+  await expect(agenda).toContainText("Envoyer la proposition");
+  await expect(agenda).toContainText("Recette fonctionnelle");
+  await click("Refonte du site web");
+  await expect(agenda).not.toContainText("Recette fonctionnelle");
 });
