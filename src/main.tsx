@@ -172,6 +172,7 @@ function Root() {
   if (data)
     return (
       <App
+        db={db ?? undefined}
         key={user}
         user={user}
         remote={

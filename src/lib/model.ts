@@ -1,6 +1,7 @@
 import type { Bill } from "./ledger";
 export type Kind = "Contacts" | "Organisations" | "Dossiers" | "Tâches";
 export type Row = {
+  heat?: "Froid" | "Tiède" | "Chaud";
   bills?: Bill[];
   id: string;
   name: string;
@@ -22,7 +23,13 @@ export type Row = {
   blocked?: boolean;
   done?: boolean;
   archived?: boolean;
-  history: { subject?: string; date: string; text: string; type: string }[];
+  history: {
+    actor?: string;
+    subject?: string;
+    date: string;
+    text: string;
+    type: string;
+  }[];
 };
 export type Space = {
   name: string;
@@ -32,6 +39,9 @@ export type Space = {
   stages: string[];
   rows: Row[];
   weights: number[];
+  idleDays?: number;
+  bigDeal?: number;
+  goals?: Record<string, Record<string, number>>;
   targets?: Record<string, number>;
   rule: string;
   overdueRule?: boolean;

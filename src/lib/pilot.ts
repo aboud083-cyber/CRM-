@@ -1,3 +1,4 @@
+import { lastTouch } from "./growth";
 import { ledger, money } from "./ledger";
 import { shift, summary, type Row, type Space } from "./model";
 
@@ -12,12 +13,42 @@ export function restricted(r: Row, by: (id?: string) => Row | undefined) {
 }
 
 export function automate(space: Space, day: string): Space {
-  if (!space.overdueRule) return space;
+  if (!space.overdueRule && !space.idleDays) return space;
   const used = new Set(space.rows.map((r) => r.trigger));
   const lookup = new Map(space.rows.map((r) => [r.id, r]));
   const extra: Row[] = [];
   for (const r of space.rows) {
     if (
+      space.idleDays &&
+      r.kind === "Contacts" &&
+      !r.archived &&
+      lastTouch(r) <= shift(day, -space.idleDays) &&
+      !restricted(r, (id) => lookup.get(id || ""))
+    ) {
+      const trigger = JSON.stringify(["idle", r.id, lastTouch(r)]);
+      if (!used.has(trigger)) {
+        used.add(trigger);
+        extra.push({
+          id: crypto.randomUUID(),
+          trigger,
+          owner: r.owner,
+          link: r.id,
+          kind: "Tâches",
+          name: "Reprendre contact · " + r.name,
+          created: day,
+          due: day,
+          history: [
+            {
+              date: day,
+              type: "Automatisation",
+              text: "Aucun échange depuis le " + lastTouch(r),
+            },
+          ],
+        });
+      }
+    }
+    if (
+      !space.overdueRule ||
       r.kind !== "Dossiers" ||
       r.archived ||
       !r.due ||
@@ -78,6 +109,20 @@ export function notices(space: Space, day: string, clock: string) {
         read: seen.has(key),
       };
     });
+  if (space.bigDeal)
+    for (const r of open)
+      if ((r.amount || 0) >= space.bigDeal) {
+        const key = JSON.stringify(["opportunity", r.id, r.amount]);
+        reminders.push({
+          r: { ...r, time: undefined, due: r.due || day },
+          key,
+          label:
+            "Opportunité · " +
+            money(Math.round(r.amount! * 100), space.currency),
+          read: seen.has(key),
+          late: false,
+        });
+      }
   return [...tasks, ...open]
     .flatMap((r) => {
       if (!r.due || r.due > shift(day, 1)) return [];

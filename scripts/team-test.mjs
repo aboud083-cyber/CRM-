@@ -10,6 +10,18 @@ insert into auth.users values ${[1, 2, 3, 4, 5].map((i) => "('" + uid(i) + "','"
 const sql = fs.readFileSync("supabase/migrations/002_teams.sql", "utf8");
 await pg.exec(sql);
 await pg.exec(sql);
+await pg.exec(`create schema storage;
+create table storage.buckets(id text primary key,name text, public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(bucket_id text,name text);
+alter table storage.objects enable row level security;
+grant usage on schema storage,auth to authenticated;
+grant select,insert on storage.objects to authenticated;`);
+const migration = fs.readFileSync(
+  "supabase/migrations/003_documents.sql",
+  "utf8",
+);
+await pg.exec(migration);
+await pg.exec(migration);
 await pg.exec("set role authenticated");
 let team;
 async function call(n, op, args = {}) {
@@ -46,6 +58,26 @@ for (const [n, role] of [
   await call(n, "accept", { id });
   await assert.rejects(call(n, "accept", { id }), /invalide/);
 }
+const upload = (name) =>
+  pg.query("insert into storage.objects values ('voltane-v7',$1)", [name]);
+await call(1, "load");
+await upload("private/" + uid(1) + "/0/a/doc.pdf");
+await upload("team/" + team + "/a/doc.pdf");
+for (const n of [2, 3, 5, 4, 1]) {
+  await pg.exec("set test.uid='" + uid(n) + "'");
+  assert.equal(
+    (await pg.query("select * from storage.objects")).rows.length,
+    n === 1 ? 2 : n === 4 ? 1 : 0,
+  );
+  if (n !== 1)
+    await assert.rejects(
+      upload("private/" + uid(1) + "/0/a/other.pdf"),
+      /row-level/,
+    );
+  if (![1, 4].includes(n))
+    await assert.rejects(upload("team/" + team + "/a/other.pdf"), /row-level/);
+}
+console.log("Accès aux documents vérifiés");
 const s = await call(1, "load");
 await assert.rejects(call(1, "remove", { id: uid(1) }), /propre/);
 await assert.rejects(call(3, "save", s), /Lecture/);

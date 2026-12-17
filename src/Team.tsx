@@ -358,8 +358,10 @@ export function Branding({ s }: { s: Space }) {
       <label>
         Couleur d’accent
         <select name="accent" defaultValue={s.brand?.accent || "gold"}>
-          <option value="gold">Or</option>
-          <option value="mint">Émeraude</option>
+          <option value="gold">Gold · Or</option>
+          <option value="mint">Emerald · Émeraude</option>
+          <option value="midnight">Midnight Blue</option>
+          <option value="titanium">Titanium</option>
           <option value="coral">Corail</option>
           <option value="lilac">Lilas</option>
         </select>

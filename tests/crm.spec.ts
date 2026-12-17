@@ -245,3 +245,58 @@ test("Devis, conversion, acompte et solde", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
 });
+test("Prospection, WhatsApp, document et restauration", async ({ page }) => {
+  await page.goto("/");
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  await btn("Prospection").click();
+  const open = () =>
+    page
+      .getByRole("button", { name: /Camille Laurent/ })
+      .first()
+      .click();
+  await open();
+  await page.getByText("WhatsApp", { exact: true }).click();
+  await page.getByPlaceholder("+33…").fill("+33600000000");
+  await expect(
+    page.getByRole("link", { name: "Ouvrir WhatsApp" }),
+  ).toHaveAttribute("href", /^https:\/\/wa.me\/33600000000\?text=Bonjour/);
+  await page.getByLabel("Qualification").selectOption("Chaud");
+  await open();
+  await page.getByText("Pièces jointes", { exact: true }).click();
+  await page
+    .getByLabel("Joindre un fichier")
+    .setInputFiles({
+      name: "logo.png",
+      mimeType: "image/png",
+      buffer: await page.locator("aside h2").screenshot(),
+    });
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await open();
+  await page.getByText("Pièces jointes", { exact: true }).click();
+  await btn("Aperçu").click();
+  await expect(page.getByAltText("Pièce jointe")).toBeVisible();
+  await btn("Archiver").click();
+  await btn("Activité").click();
+  const file = page.waitForEvent("download");
+  await btn("Sauvegarder en JSON").click();
+  expect((await file).suggestedFilename()).toMatch(/json$/);
+  await btn("Corbeille").click();
+  await open();
+  await btn("Restaurer").click();
+  await expect(page.getByText("Camille Laurent")).toHaveCount(0);
+});
+test("Pilotage et préférences", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("Personnaliser ma journée").click();
+  await page.getByLabel("Indicateurs", { exact: true }).uncheck();
+  await page.reload();
+  await expect(page.locator(".metrics")).toBeHidden();
+  await page.getByLabel("Réduire le menu").click();
+  await page.getByRole("button", { name: "Pilotage" }).click();
+  await page.locator(".histogram button").first().click();
+  await page.locator("input[name=goal]").first().fill("500");
+  await page.getByRole("button", { name: "Valider" }).first().click();
+  await expect(page.getByText(/% de 500/)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 850 });
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
+});

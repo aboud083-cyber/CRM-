@@ -1,3 +1,7 @@
+import { Activity, Reach, Prospects, Intelligence } from "./Growth";
+import { Attachments } from "./Attachments";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { Radar, History, ChartSpline, PanelLeft } from "lucide-react";
 import {
   TeamPage,
   Branding,
@@ -64,6 +68,9 @@ const pages = [
   "Équipes",
   "Messagerie",
   "Finances",
+  "Prospection",
+  "Pilotage",
+  "Activité",
 ];
 const icons = [
   LayoutDashboard,
@@ -79,6 +86,9 @@ const icons = [
   UsersRound,
   Mail,
   Wallet,
+  Radar,
+  ChartSpline,
+  History,
 ];
 const date = (d: string, full = false) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
@@ -91,6 +101,7 @@ const id = () => crypto.randomUUID();
 const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 export default function App({
+  db,
   spaces,
   remote,
   request,
@@ -98,6 +109,7 @@ export default function App({
   save,
   logout,
 }: {
+  db?: SupabaseClient;
   remote?: Remote;
   request?: Request;
   user?: string;
@@ -105,6 +117,12 @@ export default function App({
   save: (v: Space[]) => Promise<void>;
   logout?: () => void;
 }) {
+  const [compact, collapse] = useState(
+    localStorage.getItem("voltane-compact") === "1",
+  );
+  const [hidden, hide] = useState(
+    (localStorage.getItem("voltane-widgets") || "").split(","),
+  );
   const [index, I] = useState(0),
     [page, P] = useState(0),
     [filter, F] = useState(""),
@@ -256,7 +274,38 @@ export default function App({
         wonOn: won ? row.wonOn || (moved ? d : undefined) : undefined,
       };
     }
+    const changes = old
+      ? (
+          [
+            ["name", "Nom"],
+            ["owner", "Responsable"],
+            ["stage", "Étape"],
+            ["amount", "Montant"],
+            ["due", "Échéance"],
+            ["time", "Heure"],
+            ["email", "E-mail"],
+            ["phone", "Téléphone"],
+            ["done", "Terminée"],
+            ["archived", "Archivée"],
+            ["blocked", "Opposition"],
+            ["tag", "Étiquette"],
+            ["link", "Association"],
+            ["high", "Priorité"],
+          ] as const
+        )
+          .filter(([k]) => String(old[k] ?? "") !== String(row[k] ?? ""))
+          .map(
+            ([k, label]) =>
+              label +
+              " · " +
+              String(old[k] ?? "—") +
+              " → " +
+              String(row[k] ?? "—"),
+          )
+      : [];
+    if (changes.length) text += " · " + changes.join(" / ");
     const event = {
+      actor: self,
       type,
       ...(subject ? { subject } : {}),
       text: moved ? text + " · " + s.stages[row.stage!] : text,
@@ -343,6 +392,8 @@ export default function App({
         zone: v("zone"),
         currency: v("currency") || s.currency,
         rule: v("rule"),
+        idleDays: Number(v("idleDays")),
+        bigDeal: Number(v("bigDeal")),
         overdueRule: !!v("overdueRule"),
         weights: s.weights.map((_, i) => Number(v("w" + i))),
       },
@@ -555,7 +606,7 @@ export default function App({
       !error &&
       manage &&
       page !== 10 &&
-      s.overdueRule
+      (s.overdueRule || s.idleDays)
     ) {
       const next = automate(s, d);
       if (next !== s) void commit(next, () => {});
@@ -569,7 +620,11 @@ export default function App({
     }
   }, [popup]);
   return (
-    <div data-accent={s.brand?.accent} data-role={role}>
+    <div
+      className={compact ? "compact" : ""}
+      data-accent={s.brand?.accent}
+      data-role={role}
+    >
       <aside className={menu ? "shown" : ""}>
         <h2>
           <Orbit /> Voltane
@@ -618,7 +673,7 @@ export default function App({
           </label>
         )}
         <nav>
-          {[0, 1, 2, 3, 4, 6, 7, 12, 8, 10, 11, 5]
+          {[0, 13, 1, 2, 3, 4, 6, 7, 14, 12, 8, 10, 11, 15, 5]
             .filter(
               (i) =>
                 (i !== 12 || manage) &&
@@ -631,6 +686,8 @@ export default function App({
               return (
                 <button
                   key={p}
+                  title={p}
+                  aria-label={p}
                   className={page === i ? "current" : ""}
                   onClick={() => go(i)}
                 >
@@ -656,6 +713,17 @@ export default function App({
       </aside>
       <main>
         <header>
+          <button
+            className="collapse"
+            aria-label="Réduire le menu"
+            aria-pressed={compact}
+            onClick={() => {
+              localStorage.setItem("voltane-compact", compact ? "0" : "1");
+              collapse(!compact);
+            }}
+          >
+            <PanelLeft />
+          </button>
           <button aria-label="Menu" className="mobile" onClick={() => B(!menu)}>
             <Menu />
           </button>
@@ -697,7 +765,28 @@ export default function App({
         {!popup && error && <p role="alert">{error}</p>}
         {page === 0 ? (
           <>
-            <div className="hero">
+            <details className="customize">
+              <summary>Personnaliser ma journée</summary>
+              <div className="switches">
+                {["Accueil", "Indicateurs", "Actions et priorités"].map((x) => (
+                  <label key={x}>
+                    <input
+                      type="checkbox"
+                      checked={!hidden.includes(x)}
+                      onChange={() => {
+                        const next = hidden.includes(x)
+                          ? hidden.filter((t) => t !== x)
+                          : [...hidden, x];
+                        hide(next);
+                        localStorage.setItem("voltane-widgets", next.join(","));
+                      }}
+                    />
+                    {x}
+                  </label>
+                ))}
+              </div>
+            </details>
+            <div className="hero" hidden={hidden.includes("Accueil")}>
               <Horizon />
               <div className="track">
                 <div
@@ -729,7 +818,7 @@ export default function App({
                 )}
               </div>
             </div>
-            <div className="metrics">
+            <div className="metrics" hidden={hidden.includes("Indicateurs")}>
               {Object.entries(groups)
                 .slice(0, 4)
                 .map(([label, list], i) => {
@@ -754,7 +843,10 @@ export default function App({
                   );
                 })}
             </div>
-            <div className="dashboard">
+            <div
+              className="dashboard"
+              hidden={hidden.includes("Actions et priorités")}
+            >
               <section>
                 <div className="bar">
                   <h2>
@@ -829,6 +921,17 @@ export default function App({
               </section>
             </div>
           </>
+        ) : page === 13 ? (
+          <Prospects s={s} day={d} show={show} />
+        ) : page === 14 ? (
+          <Intelligence
+            s={s}
+            day={d}
+            admin={admin}
+            save={(next) => commit(next)}
+          />
+        ) : page === 15 ? (
+          <Activity s={s} day={d} admin={admin} show={show} />
         ) : page === 12 && manage ? (
           <Finance key={team?.id || index} s={s} day={d} show={show} />
         ) : page === 11 ? (
@@ -888,6 +991,27 @@ export default function App({
                 <input name="name" defaultValue={s.name} required />
               </label>
               <Branding s={s} />
+              <h3>Automatisations · 0 pour désactiver</h3>
+              <label>
+                Relance après inactivité (jours)
+                <input
+                  type="number"
+                  min="0"
+                  max="3650"
+                  name="idleDays"
+                  defaultValue={s.idleDays || 0}
+                />
+              </label>
+              <label>
+                Seuil des opportunités importantes ({s.currency})
+                <input
+                  type="number"
+                  min="0"
+                  step=".01"
+                  name="bigDeal"
+                  defaultValue={s.bigDeal || 0}
+                />
+              </label>
               <label>
                 Fuseau horaire
                 <select name="zone" defaultValue={s.zone}>
@@ -1156,6 +1280,41 @@ export default function App({
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                {manage && (
+                  <Attachments
+                    lock={lock}
+                    db={db}
+                    key={(team?.id || index) + active.id}
+                    path={
+                      (team
+                        ? "team/" + team.id
+                        : "private/" + (user || "demo") + "/" + index) +
+                      "/" +
+                      encodeURIComponent(active.id).replaceAll("%", "_")
+                    }
+                    archived={active.archived}
+                    record={(name) =>
+                      update(active, "Ajout · " + name, "Document")
+                    }
+                  />
+                )}
+                {write && !active.archived && (
+                  <Reach
+                    recipient={[
+                      active,
+                      by(active.link),
+                      by(by(active.link)?.link),
+                      by(by(by(active.link)?.link)?.link),
+                    ].find(
+                      (x) =>
+                        x?.kind === "Contacts" || x?.kind === "Organisations",
+                    )}
+                    key={"reach-" + active.id}
+                    r={active}
+                    blocked={blocked(active)}
+                    save={(r, text) => update(r, text)}
+                  />
+                )}
                 {blocked(active) && (
                   <em className="late">
                     Opposition au contact · revue interne uniquement
@@ -1447,6 +1606,16 @@ export default function App({
                           />{" "}
                           Ne pas contacter
                         </label>
+                        {editing === 0 && (
+                          <label>
+                            <input
+                              type="checkbox"
+                              name="high"
+                              defaultChecked={edit.high}
+                            />
+                            Priorité haute
+                          </label>
+                        )}
                       </>
                     ) : (
                       <>

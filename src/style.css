@@ -1508,3 +1508,41 @@ body.day [data-accent]:not([data-accent="gold"]) .primary {
 .slip small {display:block}
 @media(max-width:600px){.cash {gap:12px}.dial{height:84px;width:84px;padding:6px}.dial strong{font-size:16px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles button{padding:9px;font-size:12px}.tiles strong{font-size:16px}.switches{gap:4px}.switches button{font-size:12px;padding:6px}.vault + section .line{flex-wrap:wrap}}
 .vault + section {margin-top:18px}
+[hidden]{display:none!important}
+.customize {margin:0 0 12px;color:var(--muted);font-size:13px}
+.customize summary{cursor:pointer;width:fit-content}
+.customize input {width:auto;accent-color:var(--hot)}
+.histogram{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:12px 0;background:repeating-linear-gradient(0deg,transparent 0 39px,var(--edge) 39px 40px)}
+.histogram button{padding:4px;flex-direction:column;justify-content:end}
+.histogram button[aria-pressed=true]{background:var(--hover);box-shadow:inset 0 0 0 1px var(--hot)}
+.histogram span{display:flex;align-items:end;height:160px;width:100%;gap:3px;justify-content:center}
+.histogram i{background:var(--muted);border-radius:5px 5px 0 0;width:38%;max-width:28px;transition:height .3s ease}
+.histogram i+i{background:linear-gradient(var(--shine),var(--hot));box-shadow:0 0 14px #dead5022}
+.vault .tiles{margin:18px 0}
+.temperatures{grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
+.temperatures button{display:grid}
+.vault progress{accent-color:var(--hot);width:13%}
+.brief a.primary{display:inline-block;padding:10px;text-decoration:none}
+[data-accent=midnight]{--hot:#83baff;--shine:#c0ecff}
+[data-accent=titanium]{--hot:#c2cbd8;--shine:#f9fbff}
+body:not(.day) [data-accent=midnight]{--bg:#060f20;--panel:#101b31;--hover:#203552}
+body:not(.day) [data-accent=titanium]{--bg:#101317;--panel:#1b2026;--hover:#394250}
+body:not(.day) [data-accent=mint]{--bg:#061411;--panel:#10231e}
+body:not(.day) [data-accent]{background:var(--bg);min-height:100vh}
+[data-accent=midnight] .hero{filter:hue-rotate(174deg)}
+[data-accent=titanium] .hero{filter:grayscale(1)}
+.day [data-accent=midnight]{--hot:#125498}
+.day [data-accent=titanium]{--hot:#425064}
+@media(min-width:801px){
+.compact aside{width:72px;padding:18px 10px}
+.compact aside :is(h2,nav button,footer button){font-size:0;gap:0;justify-content:center}
+.compact aside :is(.switch,.company,footer div,nav b){display:none}
+.compact main{margin-left:72px}
+.compact aside footer button:after{content:"Quitter";font-size:12px}
+}
+@media(max-width:800px){.collapse{display:none}.vault .line{flex-wrap:wrap}.vault .bar{flex-wrap:wrap}.vault progress{display:none}.histogram button{padding:2px}.temperatures{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:801px) and (prefers-reduced-motion:no-preference){aside,main{transition:width .2s ease,margin-left .2s ease}details[open]>*:not(summary){animation:unfold .2s ease}}
+@keyframes unfold{from{opacity:0;transform:translateY(-4px)}}
+.vault + section .line form {max-width:100%;margin:0;display:flex;align-items:end;gap:8px}
+.vault + section .line form input{width:100%;min-width:0}
+@media(max-width:800px){.vault + section .line form{width:100%}.vault + section .line form label{flex:1}.vault + section .line form button:last-child{padding:10px}}
