@@ -1,4 +1,4 @@
--- Voltane V4. Exécuter dans le SQL Editor de Supabase.
+-- sawda CRM V4. Exécuter dans le SQL Editor de Supabase.
 begin;
 create schema if not exists voltane;
 revoke all on schema voltane from public, anon, authenticated;

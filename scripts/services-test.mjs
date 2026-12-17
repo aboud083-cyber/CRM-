@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import handle from "../api/voltane.mjs";
+import handle from "../api/sawda.mjs";
 Object.assign(process.env, {
   VITE_SUPABASE_URL: "https://mock.example.com",
   VITE_SUPABASE_PUBLISHABLE_KEY: "test",
   OPENAI_API_KEY: "fake",
   RESEND_API_KEY: "fake",
-  VOLTANE_FROM: "test@example.com",
-  VOLTANE_USERS: "owner@example.com",
+  SAWDA_FROM: "test@example.com",
+  SAWDA_USERS: "owner@example.com",
 });
 const row = {
   id: "a",

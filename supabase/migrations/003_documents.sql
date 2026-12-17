@@ -1,4 +1,4 @@
--- Voltane V7. À exécuter en entier après 002_teams.sql.
+-- sawda CRM V7. À exécuter en entier après 002_teams.sql.
 begin;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values ('voltane-v7','voltane-v7',false,10485760,array['application/pdf','image/jpeg','image/png','image/webp'])

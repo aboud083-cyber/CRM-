@@ -8,7 +8,7 @@ self.addEventListener("fetch", (event) => {
       fetch(event.request).catch(
         () =>
           new Response(
-            '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Voltane</title><body style="background:#111;color:#efc575;font:18px system-ui;padding:10%"><h1>Voltane</h1><p>Connexion Internet nécessaire pour ouvrir le CRM.</p><button onclick="location.reload()">Réessayer</button></body></html>',
+            '<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>sawda CRM</title><body style="background:#111;color:#efc575;font:18px system-ui;padding:10%"><h1>sawda CRM</h1><p>Connexion Internet nécessaire pour ouvrir le CRM.</p><button onclick="location.reload()">Réessayer</button></body></html>',
             { headers: { "Content-Type": "text/html;charset=utf-8" } },
           ),
       ),

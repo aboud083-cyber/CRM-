@@ -98,6 +98,6 @@ export async function download(d: DocumentData) {
     );
   });
   pdf.setTextColor(110, 100, 81);
-  label("Voltane CRM    /    " + d.number, 17, 286, 178, 9);
+  label("sawda CRM    /    " + d.number, 17, 286, 178, 9);
   pdf.save(d.kind + "-" + d.number.replace(/[^a-z0-9-]/gi, "_") + ".pdf");
 }

@@ -881,7 +881,8 @@ body.day {
 }
 aside h2 {
   letter-spacing: -1px;
-  font-size: 27px;
+  font-size: 23px;
+  white-space: nowrap;
 }
 aside h2 svg {
   filter: drop-shadow(0 0 9px #ffbd4570);

@@ -101,7 +101,7 @@ export async function testBrowser(pg, uid) {
   }
   try {
     const admin = await login(1);
-    await admin.getByLabel("Nom de l’entreprise").fill("Voltane Studio");
+    await admin.getByLabel("Nom de l’entreprise").fill("sawda CRM Studio");
     await click(admin, "Créer une équipe");
     await admin.getByLabel("Adresse du destinataire").fill("5@example.com");
     await click(admin, "Inviter");
@@ -117,9 +117,9 @@ export async function testBrowser(pg, uid) {
     await reader.getByText("Mon accès").waitFor();
     await click(admin, "Actualiser les équipes");
     await admin.getByRole("button", { name: "Retirer", exact: true }).waitFor();
-    if (process.env.VOLTANE_CAPTURE)
+    if (process.env.SAWDA_CAPTURE)
       await admin.screenshot({
-        path: process.env.VOLTANE_CAPTURE,
+        path: process.env.SAWDA_CAPTURE,
         fullPage: true,
         animations: "disabled",
       });

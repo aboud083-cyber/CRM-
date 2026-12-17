@@ -3,6 +3,8 @@ for (const width of [390, 1440])
   test("Suivi " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
+    await expect(page).toHaveTitle("sawda CRM");
+    await expect(page.locator("aside h2")).toHaveText("sawda CRM");
     const btn = (name: string) =>
       page.getByRole("button", { name, exact: true });
     await expect(btn("Terminer Relancer le devis")).toBeVisible();
@@ -132,13 +134,13 @@ test("Assistant, brouillon et notifications persistantes", async ({ page }) => {
   await page.getByRole("button", { name: /^Camille Laurent/ }).click();
   await page.getByText("✦ Synthèse et prochaine action").click();
   await click("Préparer un brouillon");
-  await page.getByLabel("Brouillon").fill("Essai interne Voltane");
+  await page.getByLabel("Brouillon").fill("Essai interne sawda CRM");
   await click("Enregistrer sans envoyer");
   await page.reload();
   await click("Contacts");
   await page.getByRole("button", { name: /^Camille Laurent/ }).click();
   await expect(
-    page.locator("dialog p").filter({ hasText: "Essai interne Voltane" }),
+    page.locator("dialog p").filter({ hasText: "Essai interne sawda CRM" }),
   ).toBeVisible();
   await click("Fermer");
   await click("Notifications");

@@ -320,7 +320,7 @@ export function Activity({ s, day, show, admin }: Props & { admin: boolean }) {
                   type: "application/json",
                 }),
               );
-              a.download = "Voltane-" + day + ".json";
+              a.download = "sawda-CRM-" + day + ".json";
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 30000);
             }}

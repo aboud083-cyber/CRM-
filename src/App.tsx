@@ -118,10 +118,15 @@ export default function App({
   logout?: () => void;
 }) {
   const [compact, collapse] = useState(
-    localStorage.getItem("voltane-compact") === "1",
+    (localStorage.getItem("sawda-compact") ??
+      localStorage.getItem("voltane-compact")) === "1",
   );
   const [hidden, hide] = useState(
-    (localStorage.getItem("voltane-widgets") || "").split(","),
+    (
+      (localStorage.getItem("sawda-widgets") ??
+        localStorage.getItem("voltane-widgets")) ||
+      ""
+    ).split(","),
   );
   const [index, I] = useState(0),
     [page, P] = useState(0),
@@ -437,7 +442,7 @@ export default function App({
         }}
         onDragStart={(e) => {
           e.dataTransfer.setData(
-            "application/x-voltane",
+            "application/x-sawda",
             pressedCard.current ?? r.id,
           );
           e.dataTransfer.effectAllowed = "move";
@@ -627,7 +632,7 @@ export default function App({
     >
       <aside className={menu ? "shown" : ""}>
         <h2>
-          <Orbit /> Voltane
+          <Orbit /> sawda CRM
         </h2>
         {s.brand?.logo?.startsWith("data:image/png;base64,") && (
           <img
@@ -718,7 +723,7 @@ export default function App({
             aria-label="Réduire le menu"
             aria-pressed={compact}
             onClick={() => {
-              localStorage.setItem("voltane-compact", compact ? "0" : "1");
+              localStorage.setItem("sawda-compact", compact ? "0" : "1");
               collapse(!compact);
             }}
           >
@@ -778,7 +783,7 @@ export default function App({
                           ? hidden.filter((t) => t !== x)
                           : [...hidden, x];
                         hide(next);
-                        localStorage.setItem("voltane-widgets", next.join(","));
+                        localStorage.setItem("sawda-widgets", next.join(","));
                       }}
                     />
                     {x}
@@ -981,7 +986,7 @@ export default function App({
           <section key={index}>
             <h2>Configuration de l’espace</h2>
             <p>
-              Installer Voltane · Dans Chrome, ouvre le menu puis « Installer
+              Installer sawda CRM · Dans Chrome, ouvre le menu puis « Installer
               l’application ». Sur iPhone, ouvre Safari puis Partager → Sur
               l’écran d’accueil.
             </p>
@@ -1179,7 +1184,7 @@ export default function App({
                       const r = visible.find(
                         (v) =>
                           v.id ===
-                          e.dataTransfer.getData("application/x-voltane"),
+                          e.dataTransfer.getData("application/x-sawda"),
                       );
                       if (r && !pending && !r.archived && r.stage !== i)
                         update({ ...r, stage: i }, "Étape modifiée");

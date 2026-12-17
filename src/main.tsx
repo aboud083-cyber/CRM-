@@ -180,7 +180,7 @@ function Root() {
             ? async (body) => {
                 const { data } = await db.auth.getSession();
                 if (!data.session) throw Error("Reconnecte-toi.");
-                const response = await fetch("/api/voltane", {
+                const response = await fetch("/api/sawda", {
                   method: "POST",
                   headers: {
                     Authorization: "Bearer " + data.session.access_token,
@@ -204,7 +204,7 @@ function Root() {
   return (
     <main>
       <section>
-        <h2>Voltane CRM</h2>
+        <h2>sawda CRM</h2>
         {db && !user ? (
           <form
             onSubmit={async (e) => {

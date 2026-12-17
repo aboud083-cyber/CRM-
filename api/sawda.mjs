@@ -12,8 +12,8 @@ export default async function handle(req, res) {
   const {
     OPENAI_API_KEY,
     RESEND_API_KEY,
-    VOLTANE_FROM,
-    VOLTANE_USERS,
+    SAWDA_FROM = process.env.VOLTANE_FROM,
+    SAWDA_USERS = process.env.VOLTANE_USERS,
     VITE_SUPABASE_URL,
     VITE_SUPABASE_PUBLISHABLE_KEY,
   } = process.env;
@@ -21,10 +21,10 @@ export default async function handle(req, res) {
   if (!["draft", "send"].includes(op) || !valid(id, 100))
     return fail(400, "Requête invalide");
   if (
-    !VOLTANE_USERS ||
+    !SAWDA_USERS ||
     !VITE_SUPABASE_URL ||
     !VITE_SUPABASE_PUBLISHABLE_KEY ||
-    (op === "draft" ? !OPENAI_API_KEY : !RESEND_API_KEY || !VOLTANE_FROM)
+    (op === "draft" ? !OPENAI_API_KEY : !RESEND_API_KEY || !SAWDA_FROM)
   )
     return fail(503, "Service à configurer dans Vercel.");
   try {
@@ -43,7 +43,7 @@ export default async function handle(req, res) {
     if (!user?.email_confirmed_at || !user.email)
       return fail(401, "Connexion vérifiée requise");
     if (
-      !VOLTANE_USERS.split(",")
+      !SAWDA_USERS.split(",")
         .map((s) => s.trim().toLowerCase())
         .includes(user.email.toLowerCase())
     )
@@ -102,7 +102,7 @@ export default async function handle(req, res) {
         })),
     };
     const payload = send
-      ? { from: VOLTANE_FROM, to: [to], reply_to: user.email, subject, text }
+      ? { from: SAWDA_FROM, to: [to], reply_to: user.email, subject, text }
       : {
           model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
           store: false,

@@ -1,4 +1,4 @@
-# Voltane CRM
+# sawda CRM
 
 Prototype React et TypeScript en français. Utiliser Node 24 et npm. Exécuter `npm ci` puis `npm run dev`. Sans variables Supabase, le serveur de développement démarre en démo locale. Les données fictives restent dans localStorage sous la clé sillage-v1. Utiliser un seul onglet et aucune donnée réelle.
 
@@ -25,14 +25,14 @@ Chaque compte possède un document JSON privé avec contrôle de révision. Les 
 - **Dossiers → Kanban** permet de déplacer une carte entre étapes ou de sélectionner l’étape au clavier ou sur mobile. Passer en étape gagnée enregistre la date du jour par défaut.
 - **Performance** suit les ventes actuellement gagnées par mois de signature et les objectifs mensuels de l’espace. Le pipeline affiche les montants actuels par étape. Une réouverture ou un archivage modifie les totaux. Les ventes sans date sont à compléter. Ces chiffres ne mesurent pas les encaissements.
 
-## Voltane V3
+## sawda CRM V3
 
 - **Assistant** répond par mots-clés dans l’espace actif. Les questions rapides ouvrent des listes de fiches. Le potentiel mensuel additionne les montants des dossiers ouverts à échéance dans le mois, sans estimer la probabilité de vente.
 - **Synthèse et prochaine action** sur les contacts, organisations et dossiers reprend jusqu’à dix entrées datées. Les suggestions utilisent des modèles locaux. La validation enregistre un brouillon dans l’historique ou ouvre une tâche à compléter. Aucun courriel ne part.
 - **Notifications** dans l’application regroupe les tâches ouvertes et les dossiers ouverts jusqu’à demain inclus. Les heures de rendez-vous utilisent le fuseau de l’espace. L’état lu est enregistré par échéance et change quand elle passe en retard.
 - **Paramètres** permet d’activer les relances des dossiers ouverts en retard, y compris les anciens. Le contrôle a lieu lors des sauvegardes et à l’ouverture de l’espace, puis chaque minute en dehors des fenêtres de saisie. L’application fermée, le traitement attend la prochaine ouverture. Une tâche déjà créée pour la même date et le même dossier ne sera pas recréée, même si elle est terminée ou archivée. Vérifier les oppositions avant de contacter une personne.
 
-## Voltane V4 · équipes
+## sawda CRM V4 · équipes
 
 Sur un projet qui exécute déjà la V3, appliquer uniquement [002_teams.sql](supabase/migrations/002_teams.sql) dans Supabase SQL Editor. Sur une installation neuve, appliquer d’abord 001_private.sql. Garder la confirmation d’adresse activée dans Supabase Auth et configurer Site URL avec le domaine de production. Les comptes ont besoin d’une adresse confirmée. Aucune clé serveur dans Vite.
 
@@ -48,23 +48,23 @@ Les espaces partagés utilisent des documents JSON versionnés et une fonction P
 - `npm run test:teams` vérifie la migration deux fois et les permissions PostgreSQL sur PGlite avec cinq identités simulées.
 - `npm run test:teams:browser` ajoute deux sessions Chromium avec Auth et transport Supabase simulés et les vraies requêtes SQL locales. Définir CHROMIUM_PATH si nécessaire.
 
-## Voltane V5
+## sawda CRM V5
 
 Une base V4 à jour ne nécessite aucune nouvelle migration. Dans Supabase → Authentication → URL Configuration, définir Site URL sur le domaine HTTPS de production et autoriser la même adresse avec son / final dans Redirect URLs. Tester « Mot de passe oublié » depuis cette adresse.
 
 Dans Vercel → projet CRM → Settings → Environment Variables, conserver VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY. Ajouter côté serveur, sans préfixe VITE_, les variables des services souhaités puis redéployer.
 
-- VOLTANE_USERS contient les adresses des comptes Supabase vérifiés autorisés, séparées par une virgule.
+- SAWDA_USERS contient les adresses des comptes Supabase vérifiés autorisés, séparées par une virgule.
 - OPENAI_API_KEY active la rédaction. OPENAI_MODEL est facultatif et vaut gpt-4.1-mini par défaut. Après confirmation, OpenAI reçoit le nom de la fiche et jusqu’à dix interactions consignées. Vérifier les autorisations de traitement des données et définir les budgets des fournisseurs.
-- RESEND_API_KEY et VOLTANE_FROM activent l’envoi. Utiliser une adresse sur un domaine vérifié chez Resend. Le destinataire provient de la fiche ou de ses liens. L’historique indique l’acceptation par Resend. Les réponses arrivent à l’adresse du compte connecté. Aucune synchronisation de boîte de réception.
+- RESEND_API_KEY et SAWDA_FROM activent l’envoi. Utiliser une adresse sur un domaine vérifié chez Resend. Le destinataire provient de la fiche ou de ses liens. L’historique indique l’acceptation par Resend. Les réponses arrivent à l’adresse du compte connecté. Aucune synchronisation de boîte de réception.
 
-Les services nécessitent la fonction Vercel /api/voltane. La démo fonctionne sans ces services. Les PDF sont générés localement pour une prestation avec numérotation manuelle. Seul un résumé reste dans l’historique. Archiver les fichiers et vérifier les mentions légales. Les statistiques par responsable utilisent les clôtures datées, hors archives. Les pertes antérieures sans date sont exclues.
+Les services nécessitent la fonction Vercel /api/sawda. La démo fonctionne sans ces services. Les PDF sont générés localement pour une prestation avec numérotation manuelle. Seul un résumé reste dans l’historique. Archiver les fichiers et vérifier les mentions légales. Les statistiques par responsable utilisent les clôtures datées, hors archives. Les pertes antérieures sans date sont exclues.
 
 Pour installer depuis le site HTTPS, utiliser Installer dans Chrome ou Partager puis Sur l’écran d’accueil dans Safari sur iPhone. Hors connexion, seule une page de reprise est disponible.
 
 Tests supplémentaires avec npm run test:services pour les fournisseurs simulés, npm run test:teams:browser pour les équipes et la récupération de compte simulée et npm run test:e2e pour les parcours en démo.
 
-## Voltane V6
+## sawda CRM V6
 
 Aucune migration supplémentaire sur une base V4 à jour. Aucun service externe requis pour les nouveautés V6.
 
@@ -76,7 +76,7 @@ Aucune migration supplémentaire sur une base V4 à jour. Aucun service externe 
 
 Les documents V6 et les versements sont enregistrés dans le JSON du dossier. Les commandes financières sont réservées dans l’interface aux administrateurs et responsables. Les droits Supabase restent ceux des dossiers, sans cloisonnement financier distinct. Les membres ayant accès aux données du dossier ont également accès à ses documents. Cet outil de suivi ne remplace pas un système de comptabilité certifié.
 
-## Voltane V7
+## sawda CRM V7
 
 Les espaces V6 restent compatibles. Seules les pièces jointes nécessitent une nouvelle migration. Dans le projet Supabase qui héberge le CRM, ouvrir SQL Editor, créer une requête et exécuter **tout** le contenu de [003_documents.sql](supabase/migrations/003_documents.sql), après la migration V4 des équipes. Vérifier dans Storage que le bucket voltane-v7 est privé. Les politiques existantes sur storage.objects doivent être limitées à leurs propres buckets.
 
