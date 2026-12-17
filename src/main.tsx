@@ -14,7 +14,7 @@ async function teamRequest(op: string, args: Record<string, unknown>) {
   if (error)
     throw Error(
       error.code === "PGRST202"
-        ? "Équipes non activées. Appliquez la migration 002_teams.sql dans Supabase."
+        ? "Équipes indisponibles."
         : error.message,
     );
   return data;
@@ -44,7 +44,7 @@ function Root() {
         key ||
         (import.meta.env.PROD && import.meta.env.VITE_DEMO !== "true")
       ) {
-        M("Configuration Supabase incomplète.");
+        M("Connexion indisponible.");
         return;
       }
       const saved = localStorage.getItem(storage);

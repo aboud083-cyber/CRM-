@@ -16,16 +16,16 @@ const languages = ["Français", "English", "Español", "Português", "العرب
 const codes = ["fr", "en", "es", "pt", "ar"];
 const pages = [
   [],
-  "Today|Contacts|Organizations|Deals|Tasks|Settings|Calendar|Performance|Assistant|Notifications|Teams|Messages|Finance|Prospecting|Insights|Activity".split(
+  "Today|Contacts|Organizations|Deals|Tasks|Settings|Calendar|Performance|Follow-up|Notifications|Teams|Messages|Finance|Prospecting|Insights|Activity".split(
     "|",
   ),
-  "Hoy|Contactos|Organizaciones|Negocios|Tareas|Ajustes|Calendario|Rendimiento|Asistente|Notificaciones|Equipos|Mensajes|Finanzas|Prospección|Análisis|Actividad".split(
+  "Hoy|Contactos|Organizaciones|Negocios|Tareas|Ajustes|Calendario|Rendimiento|Seguimiento|Notificaciones|Equipos|Mensajes|Finanzas|Prospección|Análisis|Actividad".split(
     "|",
   ),
-  "Hoje|Contatos|Organizações|Negócios|Tarefas|Configurações|Calendário|Desempenho|Assistente|Notificações|Equipes|Mensagens|Finanças|Prospecção|Análise|Atividade".split(
+  "Hoje|Contatos|Organizações|Negócios|Tarefas|Configurações|Calendário|Desempenho|Acompanhamento|Notificações|Equipes|Mensagens|Finanças|Prospecção|Análise|Atividade".split(
     "|",
   ),
-  "اليوم|جهات الاتصال|المؤسسات|الصفقات|المهام|الإعدادات|التقويم|الأداء|المساعد|الإشعارات|الفرق|الرسائل|المالية|العملاء المحتملون|التحليلات|النشاط".split(
+  "اليوم|جهات الاتصال|المؤسسات|الصفقات|المهام|الإعدادات|التقويم|الأداء|المتابعة|الإشعارات|الفرق|الرسائل|المالية|العملاء المحتملون|التحليلات|النشاط".split(
     "|",
   ),
 ];
@@ -67,7 +67,7 @@ const create =
 const trial =
   "14 jours gratuits · Sans carte|14 days free · No card|14 días gratis · Sin tarjeta|14 dias grátis · Sem cartão|14 يومًا مجانًا دون بطاقة";
 const test =
-  "Bêta · Paiements de test uniquement|Beta · Test payments only|Beta · Solo pagos de prueba|Beta · Apenas pagamentos de teste|نسخة تجريبية · مدفوعات اختبارية فقط";
+  "Paiements de test|Test payments|Pagos de prueba|Pagamentos de teste|مدفوعات تجريبية";
 const back = "Retour|Back|Volver|Voltar|رجوع";
 const plans = ["Starter", "Pro", "Business"];
 const monthly = "Mensuel|Monthly|Mensual|Mensal|شهري";
@@ -137,12 +137,7 @@ function Prices({
           </article>
         ))}
       </div>
-      <p>
-        {t(test)} ·{" "}
-        {t(
-          "Toutes les fonctions sont disponibles pendant la bêta.|All features included in beta.|Todas las funciones incluidas en la beta.|Todas as funções incluídas na beta.|جميع الميزات متاحة خلال الفترة التجريبية.",
-        )}
-      </p>
+      <p className="notice">{t(test)}</p>
     </div>
   );
 }
@@ -171,9 +166,9 @@ export function Launch({
   const demo =
     "Explorer la démo|Explore demo|Ver demo|Ver demonstração|استكشف العرض";
   const features = [
-    "Centralisez vos contacts|Organize your contacts|Organiza tus contactos|Organize seus contatos|نظّم جهات الاتصال",
-    "Planifiez vos relances|Plan follow-ups|Programa seguimientos|Agende retornos|خطط للمتابعة",
-    "Suivez vos ventes|Track sales|Controla tus ventas|Acompanhe suas vendas|تابع المبيعات",
+    "Contacts|Contacts|Contactos|Contatos|جهات الاتصال",
+    "Rendez-vous|Meetings|Citas|Reuniões|المواعيد",
+    "Ventes|Sales|Ventas|Vendas|المبيعات",
   ];
   return (
     <div className="launch" dir={dir} lang={lang}>
@@ -195,28 +190,24 @@ export function Launch({
           <>
             <div className="pitch">
               <div>
-                <small>
-                  01 /{" "}
-                  {t(
-                    "RELATION CLIENT|CUSTOMER RELATIONS|RELACIONES CON CLIENTES|RELAÇÕES COM CLIENTES|علاقات العملاء",
-                  )}
-                </small>
                 <h1>
-                  {t(
-                    "Chaque contact|Every contact|Cada contacto|Cada contato|كل عميل",
-                  )}
+                  {t("Gestion|Sales|Gestión|Gestão|إدارة")}
                   <br />
                   <i>
-                    {t(
-                      "a une suite.|has a next step.|tiene un futuro.|tem um futuro.|له خطوة تالية.",
-                    )}
+                    {t("commerciale|management|comercial|comercial|المبيعات")}
                   </i>
                 </h1>
-                <p>
-                  {t(
-                    "Du premier échange à la facture réglée, retrouvez vos clients, vos rendez-vous et vos ventes au même endroit.|From first contact to paid invoice, manage customers, meetings and sales in one place.|Desde el primer contacto hasta el cobro, gestiona clientes, citas y ventas en un solo lugar.|Do primeiro contato ao pagamento, gerencie clientes, reuniões e vendas em um só lugar.|من التواصل الأول حتى سداد الفاتورة، أدر عملاءك ومواعيدك ومبيعاتك في مكان واحد.",
-                  )}
-                </p>
+                <div className="benefits">
+                  {features.map((f, i) => {
+                    const Icon = [Users, CalendarDays, ChartSpline][i];
+                    return (
+                      <div key={f}>
+                        <Icon />
+                        {t(f)}
+                      </div>
+                    );
+                  })}
+                </div>
                 <div className="tools8">
                   <button className="gold" onClick={start}>
                     {t(
@@ -243,17 +234,6 @@ export function Launch({
                 <Horizon />
               </div>
             </div>
-            <div className="benefits">
-              {features.map((f, i) => {
-                const Icon = [Users, CalendarDays, ChartSpline][i];
-                return (
-                  <div key={f}>
-                    <Icon />
-                    {t(f)}
-                  </div>
-                );
-              })}
-            </div>
             <Prices
               l={l}
               label={t(db ? create : demo)}
@@ -272,14 +252,13 @@ export function Launch({
               <Horizon />
             </div>
             <section>
-              <small>sawda CRM / {t(signup ? create : login)}</small>
               <h2>
                 {t(
                   forgot
                     ? "Mot de passe oublié|Reset password|Recuperar contraseña|Recuperar senha|استعادة كلمة المرور"
                     : signup
                       ? create
-                      : "Bon retour|Welcome back|Te damos la bienvenida|Boas-vindas|مرحبًا بعودتك",
+                      : "Connexion|Sign in|Iniciar sesión|Entrar|تسجيل الدخول",
                 )}
               </h2>
               {signup && (
@@ -325,7 +304,7 @@ export function Launch({
                     else if (signup)
                       E(
                         t(
-                          "Vérifie tes e-mails pour confirmer ton compte.|Check your email to confirm.|Consulta tu correo para confirmar.|Confira seu e-mail para confirmar.|تحقق من بريدك لتأكيد الحساب.",
+                          "E-mail de confirmation envoyé.|Check your email to confirm.|Consulta tu correo para confirmar.|Confira seu e-mail para confirmar.|تحقق من بريدك لتأكيد الحساب.",
                         ),
                       );
                   } catch {
@@ -496,7 +475,7 @@ export function Access({
           const updated = await client.rpc("sawda_status");
           if (updated.data) next = updated.data;
         } catch {
-          if (valid) E("Synchronisation Stripe indisponible.");
+          if (valid) E("Actualisation indisponible.");
         }
       }
       if (valid) A(next);
@@ -535,7 +514,7 @@ export function Access({
         e instanceof Error && e.message === "setup"
           ? t(config)
           : t(
-              "Opération impossible. Actualise le statut avant de réessayer.|Unable to continue. Refresh status before retrying.|Actualiza el estado antes de reintentar.|Atualize o estado antes de tentar novamente.|حدّث الحالة قبل إعادة المحاولة.",
+              "Paiement indisponible.|Unable to continue. Refresh status before retrying.|Actualiza el estado antes de reintentar.|Atualize o estado antes de tentar novamente.|حدّث الحالة قبل إعادة المحاولة.",
             ),
       );
     } finally {
@@ -580,7 +559,7 @@ export function Access({
           <h2>{account}</h2>
           <p>
             {status.setup
-              ? "Bêta · Appliquer 004_launch.sql dans Supabase."
+              ? t(config)
               : status.plan
                 ? status.plan +
                   " · " +
@@ -645,7 +624,7 @@ export function Access({
             !status.plan && (
               <p>
                 {t(
-                  "En attente de confirmation Stripe. Actualise le statut.|Awaiting Stripe confirmation. Refresh status.|Esperando confirmación. Actualiza el estado.|Aguardando confirmação. Atualize o estado.|بانتظار التأكيد. حدّث الحالة.",
+                  "Confirmation en attente.|Awaiting Stripe confirmation. Refresh status.|Esperando confirmación. Actualiza el estado.|Aguardando confirmação. Atualize o estado.|بانتظار التأكيد. حدّث الحالة.",
                 )}
               </p>
             )}
@@ -689,7 +668,7 @@ export function Access({
           <Prices
             l={l}
             label={t(
-              "Tester Stripe|Test Stripe|Probar Stripe|Testar Stripe|اختبار Stripe",
+              "Tester le paiement|Test checkout|Probar el pago|Testar pagamento|اختبار الدفع",
             )}
             select={(p, y) => action("checkout", p, y)}
             busy={busy || !db || status.setup}

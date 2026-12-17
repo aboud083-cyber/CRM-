@@ -164,8 +164,7 @@ export function answer(space: Space, day: string, question: string) {
         amount(month).toLocaleString("fr-FR", {
           style: "currency",
           currency: space.currency,
-        }) +
-        " de potentiel · dossiers ouverts à échéance ce mois-ci, sans pondération",
+        }) + " · Potentiel du mois",
       list: month,
     };
   }
@@ -173,7 +172,7 @@ export function answer(space: Space, day: string, question: string) {
     return { title: "Dossiers ouverts sans tâche datée", list: missing };
   if (/priorit|risqu|perd/.test(q))
     return {
-      title: "Priorités opérationnelles · ce score ne prédit pas une perte",
+      title: "Dossiers prioritaires",
       list: ranked.map((x) => x.r),
     };
   if (/rendez|agenda|rdv/.test(q))
@@ -186,7 +185,7 @@ export function answer(space: Space, day: string, question: string) {
   if (/retard/.test(q)) return { title: "Tâches en retard", list: overdue };
   if (/rappel|relanc|aujourd|appeler|contacter/.test(q))
     return {
-      title: "Actions à traiter · retards puis journée en cours",
+      title: "Relances du jour",
       list: [...overdue, ...due],
     };
   const list = rows.filter(
@@ -197,9 +196,7 @@ export function answer(space: Space, day: string, question: string) {
       r.name.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes(q),
   );
   return {
-    title: list.length
-      ? "Ouvre une fiche pour consulter son résumé et préparer la suite."
-      : "Quelle fiche cherches-tu ? Essaie son nom ou une question proposée.",
+    title: list.length ? "Résultats" : "Recherche",
     list,
   };
 }

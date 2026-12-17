@@ -51,9 +51,7 @@ export function Finance({
       <section className="vault">
         <div className="bar">
           <div>
-            <small>TRÉSORERIE / {s.currency}</small>
             <h2>Suivi des règlements</h2>
-            <p>Soldes actuels par mois d’émission, archives incluses.</p>
           </div>
           <div className="bar">
             <label>
@@ -108,13 +106,7 @@ export function Finance({
             onChange={(e) => Q(e.target.value)}
           />
         </div>
-        {!list.length && (
-          <p>
-            Aucun résultat. Pour créer un document, ouvre un dossier puis «
-            Devis et facture PDF ». Les anciens PDF V5 restent dans
-            l’historique.
-          </p>
-        )}
+        {!list.length && <p>Aucun document</p>}
         {list.map(({ r, b, gross, left, status, late }) => (
           <button
             className="line"

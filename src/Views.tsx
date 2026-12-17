@@ -229,14 +229,10 @@ export function Analytics({
             </small>
           </>
         )}
-        <small>
-          Somme des dossiers actuellement gagnés par date de signature, hors
-          archives et montants absents.
-        </small>
       </section>
       <section>
         <h2>Résultats par responsable</h2>
-        <p>Clôtures du mois hors archives et dossiers sans date de clôture.</p>
+
         {!performance.length && <small>Aucune clôture datée ce mois-ci.</small>}
         {performance.map((a) => (
           <div className="line" key={a.owner}>

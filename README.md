@@ -16,7 +16,7 @@ Dans Aujourd’hui, ouvrir une tâche ou ajouter un contact. Depuis la fiche, cr
 
 Appliquer supabase/migrations/001_private.sql à un projet Supabase de test avec Auth par courriel. Définir les deux variables publiques de .env.example dans .env.local avant démarrage ou compilation. Ne jamais exposer de clé privilégiée. Sans configuration valide, la compilation standard affiche une erreur de configuration au lancement.
 
-Chaque compte possède un document JSON privé avec contrôle de révision. Les espaces de ce compte sont filtrés dans le navigateur. Dans ces espaces privés les responsables restent des libellés. La récupération de compte, les champs personnalisés, les parcours multiples par espace, l’IA générative, l’audit complet et la conservation réglementaire restent à développer. Valider Supabase, les politiques d’accès et la charge avant toute mise en production.
+Chaque compte possède un document JSON privé avec contrôle de révision. Les espaces de ce compte sont filtrés dans le navigateur. Dans ces espaces privés les responsables restent des libellés. La récupération de compte, les champs personnalisés, les parcours multiples par espace, l’audit complet et la conservation réglementaire restent à développer. Valider Supabase, les politiques d’accès et la charge avant toute mise en production.
 
 ## Suivi commercial
 
@@ -25,16 +25,16 @@ Chaque compte possède un document JSON privé avec contrôle de révision. Les 
 - **Dossiers → Kanban** permet de déplacer une carte entre étapes ou de sélectionner l’étape au clavier ou sur mobile. Passer en étape gagnée enregistre la date du jour par défaut.
 - **Performance** suit les ventes actuellement gagnées par mois de signature et les objectifs mensuels de l’espace. Le pipeline affiche les montants actuels par étape. Une réouverture ou un archivage modifie les totaux. Les ventes sans date sont à compléter. Ces chiffres ne mesurent pas les encaissements.
 
-## sawda CRM V3
+## Suivi et notifications
 
-- **Assistant** répond par mots-clés dans l’espace actif. Les questions rapides ouvrent des listes de fiches. Le potentiel mensuel additionne les montants des dossiers ouverts à échéance dans le mois, sans estimer la probabilité de vente.
+- **Suivi** permet de filtrer les fiches de l’espace actif. Le potentiel mensuel additionne les montants des dossiers ouverts à échéance dans le mois, sans estimer la probabilité de vente.
 - **Synthèse et prochaine action** sur les contacts, organisations et dossiers reprend jusqu’à dix entrées datées. Les suggestions utilisent des modèles locaux. La validation enregistre un brouillon dans l’historique ou ouvre une tâche à compléter. Aucun courriel ne part.
 - **Notifications** dans l’application regroupe les tâches ouvertes et les dossiers ouverts jusqu’à demain inclus. Les heures de rendez-vous utilisent le fuseau de l’espace. L’état lu est enregistré par échéance et change quand elle passe en retard.
 - **Paramètres** permet d’activer les relances des dossiers ouverts en retard, y compris les anciens. Le contrôle a lieu lors des sauvegardes et à l’ouverture de l’espace, puis chaque minute en dehors des fenêtres de saisie. L’application fermée, le traitement attend la prochaine ouverture. Une tâche déjà créée pour la même date et le même dossier ne sera pas recréée, même si elle est terminée ou archivée. Vérifier les oppositions avant de contacter une personne.
 
-## sawda CRM V4 · équipes
+## Équipes
 
-Sur un projet qui exécute déjà la V3, appliquer uniquement [002_teams.sql](supabase/migrations/002_teams.sql) dans Supabase SQL Editor. Sur une installation neuve, appliquer d’abord 001_private.sql. Garder la confirmation d’adresse activée dans Supabase Auth et configurer Site URL avec le domaine de production. Les comptes ont besoin d’une adresse confirmée. Aucune clé serveur dans Vite.
+Sur un projet avec la première migration appliquée, appliquer uniquement [002_teams.sql](supabase/migrations/002_teams.sql) dans Supabase SQL Editor. Sur une installation neuve, appliquer d’abord 001_private.sql. Garder la confirmation d’adresse activée dans Supabase Auth et configurer Site URL avec le domaine de production. Les comptes ont besoin d’une adresse confirmée. Aucune clé serveur dans Vite.
 
 1. Ouvrir **Équipes**, saisir le nom et créer une équipe vide ou cocher la copie de l’espace privé actif. La copie inclut les historiques et les archives et réattribue toutes les fiches au créateur. Elle reste indépendante de l’original.
 2. Choisir le rôle et inviter par adresse. Informer le destinataire séparément. Après connexion il accepte dans **Équipes**. L’invitation interne expire après sept jours. La renouveler remplace la précédente.
@@ -48,14 +48,13 @@ Les espaces partagés utilisent des documents JSON versionnés et une fonction P
 - `npm run test:teams` vérifie la migration deux fois et les permissions PostgreSQL sur PGlite avec cinq identités simulées.
 - `npm run test:teams:browser` ajoute deux sessions Chromium avec Auth et transport Supabase simulés et les vraies requêtes SQL locales. Définir CHROMIUM_PATH si nécessaire.
 
-## sawda CRM V5
+## Authentification et messagerie
 
-Une base V4 à jour ne nécessite aucune nouvelle migration. Dans Supabase → Authentication → URL Configuration, définir Site URL sur le domaine HTTPS de production et autoriser la même adresse avec son / final dans Redirect URLs. Tester « Mot de passe oublié » depuis cette adresse.
+Dans Supabase → Authentication → URL Configuration, définir Site URL sur le domaine HTTPS de production et autoriser la même adresse avec son / final dans Redirect URLs. Tester « Mot de passe oublié » depuis cette adresse.
 
 Dans Vercel → projet CRM → Settings → Environment Variables, conserver VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY. Ajouter côté serveur, sans préfixe VITE_, les variables des services souhaités puis redéployer.
 
 - SAWDA_USERS contient les adresses des comptes Supabase vérifiés autorisés, séparées par une virgule.
-- OPENAI_API_KEY active la rédaction. OPENAI_MODEL est facultatif et vaut gpt-4.1-mini par défaut. Après confirmation, OpenAI reçoit le nom de la fiche et jusqu’à dix interactions consignées. Vérifier les autorisations de traitement des données et définir les budgets des fournisseurs.
 - RESEND_API_KEY et SAWDA_FROM activent l’envoi. Utiliser une adresse sur un domaine vérifié chez Resend. Le destinataire provient de la fiche ou de ses liens. L’historique indique l’acceptation par Resend. Les réponses arrivent à l’adresse du compte connecté. Aucune synchronisation de boîte de réception.
 
 Les services nécessitent la fonction Vercel /api/sawda. La démo fonctionne sans ces services. Les PDF sont générés localement pour une prestation avec numérotation manuelle. Seul un résumé reste dans l’historique. Archiver les fichiers et vérifier les mentions légales. Les statistiques par responsable utilisent les clôtures datées, hors archives. Les pertes antérieures sans date sont exclues.
@@ -64,37 +63,36 @@ Pour installer depuis le site HTTPS, utiliser Installer dans Chrome ou Partager 
 
 Tests supplémentaires avec npm run test:services pour les fournisseurs simulés, npm run test:teams:browser pour les équipes et la récupération de compte simulée et npm run test:e2e pour les parcours en démo.
 
-## sawda CRM V6
+## Devis et facturation
 
-Aucune migration supplémentaire sur une base V4 à jour. Aucun service externe requis pour les nouveautés V6.
 
-1. Ouvrir un dossier actif puis « Devis et facture PDF ». Enregistrer une référence unique par type et par espace. Vérifier le retour dans la fiche après téléchargement pour confirmer la sauvegarde. La devise est verrouillée dès le premier document V6.
-2. Choisir « Transformer en facture » sur un devis enregistré. Vérifier les coordonnées, le montant et la date limite proposée à 30 jours. Donner une nouvelle référence. Un devis peut être converti une fois. Les documents V5 restent de simples résumés.
+1. Ouvrir un dossier actif puis « Devis et facture PDF ». Enregistrer une référence unique par type et par espace. Vérifier le retour dans la fiche après téléchargement pour confirmer la sauvegarde. La devise est verrouillée dès le premier devis ou facture.
+2. Choisir « Transformer en facture » sur un devis enregistré. Vérifier les coordonnées, le montant et la date limite proposée à 30 jours. Donner une nouvelle référence. Un devis peut être converti une fois. Les anciens documents restent de simples résumés.
 3. Dans Finances, choisir une période d’émission ou une carte pour filtrer les documents. Le taux indique la part encaissée du TTC facturé sur cette sélection de dates, y compris les versements ultérieurs. La recherche filtre la liste uniquement. Les archives restent incluses dans les soldes. Restaurer le dossier pour y ajouter un paiement.
 4. Enregistrer chaque paiement manuellement après vérification. Il n’y a ni prélèvement bancaire ni annulation automatique. Les notifications internes apparaissent la veille, le jour de l’échéance puis chaque jour de retard jusqu’au règlement. Aucun message n’est envoyé au client.
 5. Le calendrier propose une vue hebdomadaire et un filtre sur les tâches avec heure. Un avertissement signale deux rendez-vous au même horaire pour le même responsable.
 
-Les documents V6 et les versements sont enregistrés dans le JSON du dossier. Les commandes financières sont réservées dans l’interface aux administrateurs et responsables. Les droits Supabase restent ceux des dossiers, sans cloisonnement financier distinct. Les membres ayant accès aux données du dossier ont également accès à ses documents. Cet outil de suivi ne remplace pas un système de comptabilité certifié.
+Les documents et les versements sont enregistrés dans le JSON du dossier. Les commandes financières sont réservées dans l’interface aux administrateurs et responsables. Les droits Supabase restent ceux des dossiers, sans cloisonnement financier distinct. Les membres ayant accès aux données du dossier ont également accès à ses documents. Cet outil de suivi ne remplace pas un système de comptabilité certifié.
 
-## sawda CRM V7
+## Documents et activité
 
-Les espaces V6 restent compatibles. Seules les pièces jointes nécessitent une nouvelle migration. Dans le projet Supabase qui héberge le CRM, ouvrir SQL Editor, créer une requête et exécuter **tout** le contenu de [003_documents.sql](supabase/migrations/003_documents.sql), après la migration V4 des équipes. Vérifier dans Storage que le bucket voltane-v7 est privé. Les politiques existantes sur storage.objects doivent être limitées à leurs propres buckets.
+Seules les pièces jointes nécessitent une nouvelle migration. Dans le projet Supabase qui héberge le CRM, ouvrir SQL Editor, créer une requête et exécuter **tout** le contenu de [003_documents.sql](supabase/migrations/003_documents.sql), après la migration des équipes. Vérifier dans Storage que le bucket voltane-v7 est privé. Les politiques existantes sur storage.objects doivent être limitées à leurs propres buckets.
 
 - Dans une fiche, ouvrir Pièces jointes pour ajouter, prévisualiser ou télécharger un PDF, PNG, JPEG ou WebP de 10 Mo maximum. Les fichiers personnels sont réservés au compte et les pièces d’équipe aux administrateurs et responsables. Les fichiers ne sont ni copiés vers une nouvelle équipe ni inclus dans la sauvegarde JSON. En démo les fichiers restent en mémoire jusqu’au rechargement.
 - Prospection affiche les contacts, leur dernier échange ou leur date de création et une qualification calculée. Un score de 35 suffit pour Tiède et de 65 pour Chaud. La qualification manuelle est prioritaire. Les oppositions bloquent WhatsApp et les nouvelles relances d’inactivité. Utiliser un numéro international. Le lien WhatsApp transmet le numéro et le brouillon à WhatsApp à son ouverture. Confirmer l’envoi dans WhatsApp puis consigner un Message dans la fiche contact.
 - Dans Paramètres, saisir la durée d’inactivité et le seuil des opportunités en devise de l’espace. Les valeurs 0 désactivent ces règles. Le filtre Inactifs utilise 30 jours par défaut. Les tâches sont créées au chargement ou à la mise à jour de l’espace par un responsable ou administrateur. Une seule tâche par contact et date de dernier échange. Aucun envoi en arrière-plan.
 - Pilotage compare les montants signés hors archives par année et par mois. Cliquer sur une barre pour choisir le mois. L’administrateur définit les objectifs par responsable. La prévision est indicative. Les affectations et les étapes actuelles déterminent les résultats.
 - Dans Paramètres, choisir une couleur d’accent. Depuis Aujourd’hui, choisir Personnaliser ma journée. La réduction du menu sur ordinateur et les blocs visibles sont mémorisés dans le navigateur.
-- Activité regroupe les historiques des fiches accessibles. Les changements de champs principaux sont détaillés à partir de la V7. Ce journal fonctionnel reste modifiable dans les données CRM. La corbeille rassemble les archives sans suppression définitive. Ouvrir une fiche puis Restaurer. L’administrateur peut sauvegarder le contenu de l’espace en JSON. Ce fichier contient des données personnelles et doit rester confidentiel. Il n’existe pas de réimport JSON automatique.
+- Activité regroupe les historiques des fiches accessibles. Les changements de champs principaux sont détaillés. Ce journal fonctionnel reste modifiable dans les données CRM. La corbeille rassemble les archives sans suppression définitive. Ouvrir une fiche puis Restaurer. L’administrateur peut sauvegarder le contenu de l’espace en JSON. Ce fichier contient des données personnelles et doit rester confidentiel. Il n’existe pas de réimport JSON automatique.
 
 Les contrôles locaux couvrent les politiques SQL sur des tables de test PGlite, les parcours de démonstration Chromium et les règles métier. Vérifier séparément le service Storage réel après migration.
 
-## sawda CRM V8 · bêta de démonstration
+## Abonnements en mode test
 
 ### Installation
 
-1. Déployer la branche principale sur Vercel avec les variables Supabase déjà en place. Conserver les redirections HTTPS de la V5 et activer la confirmation des adresses e-mail dans Supabase Auth. Ouvrir le site déconnecté pour voir la vitrine. En développement sans Supabase, utiliser `/?welcome` pour ouvrir la vitrine de démonstration.
-2. Sur un projet V7, exécuter entièrement [004_launch.sql](supabase/migrations/004_launch.sql) dans Supabase SQL Editor. Les migrations précédentes restent nécessaires pour une installation neuve. Avant cette étape le CRM reste en bêta ouverte si la fonction sawda_status manque. À la première exécution, les comptes déjà confirmés conservent leur accès. Réexécuter la migration ne transforme pas les nouveaux essais en accès permanents.
+1. Déployer la branche principale sur Vercel avec les variables Supabase déjà en place. Conserver les redirections HTTPS et activer la confirmation des adresses e-mail dans Supabase Auth. Ouvrir le site déconnecté pour voir la vitrine. En développement sans Supabase, utiliser `/?welcome` pour ouvrir la vitrine de démonstration.
+2. Après la migration des documents, exécuter entièrement [004_launch.sql](supabase/migrations/004_launch.sql) dans Supabase SQL Editor. Les migrations précédentes restent nécessaires pour une installation neuve. Avant cette étape le CRM reste en bêta ouverte si la fonction sawda_status manque. À la première exécution, les comptes déjà confirmés conservent leur accès. Réexécuter la migration ne transforme pas les nouveaux essais en accès permanents.
 3. Pour activer le tableau de bord propriétaire, copier **son propre User UID** depuis Authentication → Users. Dans SQL Editor, remplacer le texte entre apostrophes ci-dessous par cet identifiant, puis exécuter la requête. Vérifier qu’une ligne est retournée. Le rôle d’administrateur d’équipe reste indépendant.
 
 ```sql

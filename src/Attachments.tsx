@@ -46,9 +46,7 @@ export function Attachments({
           .list(path, { limit: 100, offset });
         if (!active) return;
         if (error) {
-          E(
-            "Stockage indisponible. Vérifie la migration 003_documents.sql et tes droits.",
-          );
+          E("Documents indisponibles.");
           return;
         }
         files.push(...data.map((x) => x.name));
@@ -68,9 +66,7 @@ export function Attachments({
     try {
       await fn();
     } catch {
-      E(
-        "Opération impossible. Vérifie le réseau, tes droits et la migration 003_documents.sql.",
-      );
+      E("Transfert impossible.");
     } finally {
       B(false);
       lock(false);
@@ -99,7 +95,7 @@ export function Attachments({
       <summary>Pièces jointes</summary>
       <small>
         Contrats PDF et images PNG, JPEG, WebP · 10 Mo par fichier.{" "}
-        {!db && "Démo temporaire, fichiers effacés au rechargement."}
+        {!db && "Démo · Fichiers temporaires"}
       </small>
       {!archived && (
         <label>

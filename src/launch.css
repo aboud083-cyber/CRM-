@@ -287,3 +287,240 @@
     transform: none;
   }
 }
+.launch {
+  background:
+    radial-gradient(ellipse 52% 42% at 75% 23%, #46301366, transparent), #080807;
+  letter-spacing: -0.015em;
+}
+.launch .shell {
+  max-width: 1370px;
+  padding-inline: 6%;
+}
+.launch .top {
+  padding: 5px 0 24px;
+}
+.launch .wordmark {
+  font-size: 26px;
+  letter-spacing: -1.35px;
+}
+.launch .top select {
+  background: transparent;
+  border-color: transparent;
+  font-size: 14px;
+  color: #d7d1c7;
+}
+.launch .top .tools8 button {
+  border-radius: 100px;
+  padding: 10px 24px;
+  font-size: 14px;
+}
+.launch .pitch {
+  min-height: clamp(475px, 62vh, 680px);
+  padding: 36px 0;
+  grid-template-columns: 48% 52%;
+  border-bottom: 1px solid var(--edge);
+}
+.launch .pitch h1 {
+  font-size: clamp(56px, 6.6vw, 102px);
+  letter-spacing: -0.07em;
+  font-weight: 600;
+  line-height: 0.98;
+  margin: 0;
+}
+.pitch h1 i {
+  display: inline-block;
+  font-size: 1.04em;
+  letter-spacing: -0.054em;
+  line-height: 1.1;
+  font-weight: 400;
+  background: linear-gradient(110deg, #f3cb7c, #ffebbf 52%, #cf9541);
+  background-clip: text;
+  color: transparent;
+}
+.launch[dir="rtl"] h1,
+.launch[dir="rtl"] i {
+  letter-spacing: normal;
+  font-style: normal;
+}
+.pitch .benefits {
+  justify-content: flex-start;
+  border: 0;
+  gap: 22px;
+  padding: 27px 0 40px;
+  color: #d4cfc5;
+  font-weight: 450;
+  font-size: 15px;
+}
+.pitch .benefits div {
+  gap: 7px;
+}
+.pitch .benefits svg {
+  width: 17px;
+  stroke-width: 1.7;
+}
+.launch .pitch button:not(.motion) {
+  border-radius: 100px;
+  padding: 14px 25px;
+}
+.launch .caption {
+  font-size: 13px;
+  color: #b9b1a2;
+  gap: 6px;
+  margin: 17px 0 0 6px;
+}
+.launch .caption svg {
+  width: 15px;
+}
+.launch .sky8 {
+  isolation: isolate;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 10%,
+    #000 96%,
+    transparent
+  );
+  height: clamp(380px, 50vh, 530px);
+}
+.launch .sky8:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle, #efd19966 0.8px, transparent 1px) 0 0/47px 43px,
+    radial-gradient(circle, #ffde9966 0.65px, transparent 1px) 0 0/61px 79px;
+  mask-image: radial-gradient(ellipse, #000, transparent 74%);
+}
+.launch .sky8 canvas {
+  width: 118%;
+  margin-inline-start: -9%;
+}
+.launch .motion {
+  right: 7%;
+  bottom: 6%;
+  opacity: 0.8;
+}
+.launch #prices {
+  padding-top: 40px;
+}
+.launch #prices .notice {
+  font-size: 12px;
+  color: #b6ae9f;
+}
+.launch .offers article {
+  position: relative;
+  overflow: hidden;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 5px 0;
+  background: linear-gradient(135deg, #191916, #10100f);
+  border-radius: 20px;
+}
+.launch .offers article:nth-child(2) {
+  background:
+    radial-gradient(ellipse at 90% 0%, #7d571e50, transparent 74%), #181611;
+}
+.launch .offers article small {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  color: #fbefd8;
+}
+.launch .offers article p {
+  margin: 8px 0 28px;
+  color: #bdb6a9;
+  font-size: 14px;
+}
+.launch .offers article button {
+  margin-top: auto;
+  border-radius: 100px;
+}
+.launch .offers article:not(:nth-child(2)) button {
+  background: transparent;
+  color: var(--hot);
+  border-color: #edc57855;
+  box-shadow: none;
+}
+.launch .gateway section {
+  box-shadow: 0 40px 90px #0005;
+  padding: clamp(22px, 3vw, 46px);
+}
+.launch .gateway section > button {
+  padding-inline: 0;
+  background: transparent;
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  .launch .pitch {
+    grid-template-columns: 1fr;
+    padding: 44px 0 0;
+    text-align: center;
+  }
+  .launch .pitch h1 {
+    font-size: clamp(45px, 11vw, 74px);
+  }
+  .launch .pitch .benefits,
+  .launch .pitch .tools8,
+  .launch .caption {
+    justify-content: center;
+  }
+  .launch .pitch .benefits {
+    font-size: 13px;
+    gap: 12px;
+    padding: 22px 0 26px;
+  }
+  .launch .pitch .benefits div {
+    gap: 4px;
+  }
+  .launch .pitch .tools8 button {
+    font-size: 14px;
+    padding: 12px 18px;
+  }
+  .launch .pitch .sky8 {
+    height: clamp(230px, 64vw, 355px);
+  }
+  .launch .top {
+    gap: 10px;
+    padding-bottom: 15px;
+  }
+  .launch .wordmark {
+    font-size: 21px;
+  }
+  .launch .top .tools8 > * {
+    padding: 7px;
+    font-size: 13px;
+  }
+  .launch .top .tools8 button {
+    padding: 8px 13px;
+  }
+  .launch .offers article {
+    padding: 22px;
+  }
+  .launch .offers {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 460px) {
+  .launch .top .tools8 {
+    margin: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .launch .top .tools8 select {
+    padding-inline: 0;
+  }
+  .launch .top {
+    justify-content: center;
+  }
+  .launch .pitch {
+    padding-top: 32px;
+  }
+  .launch .shell {
+    padding-inline: 5%;
+  }
+  .launch .pitch .benefits svg {
+    display: none;
+  }
+}

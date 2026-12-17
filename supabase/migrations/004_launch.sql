@@ -1,4 +1,4 @@
--- sawda CRM V8 · environnement de test uniquement
+-- sawda CRM · environnement de test uniquement
 begin;
 create table if not exists public.sawda_access (
  account uuid primary key references auth.users(id) on delete cascade,

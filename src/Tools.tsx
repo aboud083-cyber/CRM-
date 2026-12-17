@@ -6,7 +6,7 @@ import { amounts, download } from "./lib/billing";
 import type { Row, Space } from "./lib/model";
 export type Remote = (
   body: Record<string, unknown>,
-) => Promise<{ draft?: string; accepted?: boolean }>;
+) => Promise<{ accepted?: boolean }>;
 type Save = (text: string, type: string, subject?: string) => void;
 export function Documents({
   lock,
@@ -117,12 +117,7 @@ export function Documents({
             }
           }}
         >
-          {doc.source && (
-            <p>
-              Conversion du devis {doc.source} · Choisis une référence de
-              facture.
-            </p>
-          )}
+          {doc.source && <p>Devis {doc.source}</p>}
           <label>
             Document
             <select
@@ -207,10 +202,7 @@ export function Documents({
           <strong>
             Total TTC · {totals.gross.toFixed(2)} {s.currency}
           </strong>
-          <small>
-            Vérifie la TVA, les mentions obligatoires et la numérotation avant
-            usage. Seul le récapitulatif est conservé.
-          </small>
+
           {error && <p role="alert">{error}</p>}
           <button disabled={pending || busy} className="primary">
             Télécharger le PDF
@@ -244,31 +236,22 @@ export function Compose({
     [msg, M] = useState(""),
     [busy, B] = useState(false),
     [sent, D] = useState(false);
-  async function run(send: boolean) {
+  async function run() {
     if (!remote || busy || sent) return;
-    if (
-      !confirm(
-        send
-          ? "Envoyer maintenant à " + to + " ?"
-          : "Transmettre à OpenAI le nom de la fiche et ses dix derniers échanges consignés pour générer un brouillon ? Le texte actuel sera remplacé.",
-      )
-    )
-      return;
+    if (!confirm("Envoyer à " + to + " ?")) return;
     B(true);
     M("");
     try {
-      const result = await remote(
-        send
-          ? { op: "send", to, subject, text, confirmed: true }
-          : { op: "draft" },
-      );
-      if (result.draft) {
-        T(result.draft);
-        M("Brouillon généré. Vérifie le texte avant utilisation.");
-      }
+      const result = await remote({
+        op: "send",
+        to,
+        subject,
+        text,
+        confirmed: true,
+      });
       if (result.accepted) {
         D(true);
-        M("Envoi accepté. Ne pas renvoyer.");
+        M("Envoi accepté.");
         save(subject + " · " + to + "\n" + text, "E-mail envoyé");
       }
     } catch (e) {
@@ -286,9 +269,7 @@ export function Compose({
           save(text.trim(), "Brouillon", subject);
         }}
       >
-        <small>
-          {to || "Ajoute une adresse e-mail sur la fiche pour envoyer."}
-        </small>
+        <small>{to || "Destinataire manquant"}</small>
         <label>
           Objet
           <input
@@ -299,7 +280,7 @@ export function Compose({
           />
         </label>
         <label>
-          Message à préparer
+          Message
           <textarea
             rows={6}
             required
@@ -315,13 +296,6 @@ export function Compose({
         {remote ? (
           <>
             <button
-              disabled={busy || sent}
-              type="button"
-              onClick={() => run(false)}
-            >
-              Rédiger avec OpenAI
-            </button>
-            <button
               className="primary"
               type="button"
               disabled={
@@ -332,13 +306,13 @@ export function Compose({
                 busy ||
                 sent
               }
-              onClick={() => run(true)}
+              onClick={() => run()}
             >
               Confirmer l’envoi
             </button>
           </>
         ) : (
-          <small>Services externes désactivés dans la démo.</small>
+          <small>Brouillons uniquement</small>
         )}
       </form>
     </details>
@@ -387,10 +361,7 @@ export function Messages({
           ))}
         </select>
       </div>
-      <p>
-        Pour écrire, ouvre un contact, une organisation ou un dossier. Les
-        réponses arrivent dans ta boîte e-mail habituelle.
-      </p>
+
       {list.length === 0 && <small>Aucun message.</small>}
       {list.map(({ r, h }, i) => (
         <button className="line" key={i} onClick={() => show(r)}>

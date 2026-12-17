@@ -45,7 +45,7 @@ export function encodeTeam(t: Team, s: Space) {
     seenAlerts: t.doc.seenAlerts,
     rows: s.rows.map((r) => {
       const owner = ids.get(r.owner);
-      if (!owner) throw Error("Choisis un responsable de cette équipe.");
+      if (!owner) throw Error("Responsable requis.");
       return { ...r, owner };
     }),
   };
@@ -103,15 +103,7 @@ export function TeamPage({
   return (
     <div className="teams">
       {error && <p role="alert">{error}</p>}
-      {!request && (
-        <section>
-          <h2>Mode démo</h2>
-          <p>
-            Les invitations et le partage nécessitent un compte connecté. Tu
-            peux personnaliser cet espace dans Paramètres.
-          </p>
-        </section>
-      )}
+      {!request && <p>Partage indisponible en démo</p>}
       <div className="dashboard">
         <section>
           <div className="bar">
@@ -205,9 +197,7 @@ export function TeamPage({
                   {s.name} »
                 </label>
                 <small>
-                  La copie comprend les fiches, historiques et réglages. Tu
-                  deviens responsable de toutes les fiches. L’original privé
-                  reste indépendant.
+                  Copie indépendante · Toutes les fiches vous seront attribuées.
                 </small>
                 <button
                   disabled={!request || busy || !directory}
@@ -244,11 +234,7 @@ export function TeamPage({
                       {options}
                     </select>
                   </label>
-                  <small>
-                    Invitation interne valable 7 jours. Demande au destinataire
-                    d’ouvrir Équipes avec son adresse vérifiée. Aucun e-mail
-                    envoyé.
-                  </small>
+                  <small>Invitation interne · 7 jours · Sans e-mail</small>
                   <button disabled={busy} className="primary">
                     Inviter
                   </button>
@@ -330,21 +316,6 @@ export function TeamPage({
           ))}
         </section>
       )}
-      <section>
-        <h2>Qui peut faire quoi ?</h2>
-        <p>
-          Administrateur · Gère les accès, les réglages et toutes les fiches.
-        </p>
-        <p>
-          Responsable · Gère les fiches, les affectations et les imports et
-          exports CSV.
-        </p>
-        <p>
-          Collaborateur · Consulte et modifie uniquement ses fiches et leurs
-          liens autorisés.
-        </p>
-        <p>Lecteur · Consulte toutes les fiches sans modification.</p>
-      </section>
     </div>
   );
 }
@@ -391,7 +362,7 @@ export function Branding({ s }: { s: Space }) {
               set(c.toDataURL());
               fail("");
             } catch {
-              fail("Choisis une image valide de moins de 2 Mo.");
+              fail("Image invalide ou supérieure à 2 Mo.");
             }
           }}
         />

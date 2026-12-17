@@ -4,7 +4,6 @@ import handle from "../api/sawda.mjs";
 Object.assign(process.env, {
   VITE_SUPABASE_URL: "https://mock.example.com",
   VITE_SUPABASE_PUBLISHABLE_KEY: "test",
-  OPENAI_API_KEY: "fake",
   RESEND_API_KEY: "fake",
   SAWDA_FROM: "test@example.com",
   SAWDA_USERS: "owner@example.com",
@@ -29,11 +28,8 @@ globalThis.fetch = async (url, options) => {
   if (path === "/rest/v1/rpc/voltane_team")
     return Response.json({ role: "reader", doc: { rows: [row] } });
   calls.push(options);
-  return Response.json(
-    path === "/emails"
-      ? { id: "mail" }
-      : { output: [{ content: [{ type: "output_text", text: "Bonjour" }] }] },
-  );
+  assert.equal(path, "/emails");
+  return Response.json({ id: "mail" });
 };
 async function run(body, authorization = "Bearer test") {
   const res = {
@@ -50,7 +46,7 @@ async function run(body, authorization = "Bearer test") {
     {
       method: "POST",
       headers: { authorization },
-      body: { id: "a", index: 0, op: "draft", ...body },
+      body: { id: "a", index: 0, op: "send", ...body },
     },
     res,
   );
@@ -72,12 +68,13 @@ test("Refus avant transmission", async () => {
   row.blocked = false;
   assert.equal(calls.length, 0);
 });
-test("Brouillon sans notes privées", async () => {
-  assert.deepEqual(await run({}), [200, { draft: "Bonjour" }]);
-  assert.ok(!calls.at(-1).body.includes("privé"));
+test("Aucune transmission pour une action non prise en charge", async () => {
+  assert.equal((await run({ op: "draft" }))[0], 400);
+  assert.equal(calls.length, 0);
 });
 test("Envoi confirmé et dédoublonné", async () => {
   assert.deepEqual(await run(mail), [200, { accepted: true }]);
+  assert.ok(!calls.at(-1).body.includes("privé"));
   const key = calls.at(-1).headers["Idempotency-Key"];
   assert.ok(key);
   await run(mail);

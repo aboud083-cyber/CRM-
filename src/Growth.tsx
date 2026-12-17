@@ -31,11 +31,7 @@ export function Prospects({ s, day, show }: Props) {
           </button>
         ))}
       </div>
-      <small>
-        Score sur 100 · Coordonnées 20, dossier ouvert 35, priorité 15, récence
-        30. Inactifs après {s.idleDays || 30} jours sans échange, à partir de la
-        création par défaut.
-      </small>
+
       {filtered(pick)
         .filter(({ r }) =>
           (r.name + " " + r.owner).toLowerCase().includes(q.toLowerCase()),
@@ -55,7 +51,6 @@ export function Prospects({ s, day, show }: Props) {
             {score}
           </button>
         ))}
-      <p>Ouvre un contact pour ajuster sa qualification.</p>
     </section>
   );
 }
@@ -137,12 +132,8 @@ export function Reach({
               Ouvrir WhatsApp
             </a>
           ) : (
-            <small>Vérifie le téléphone et le texte.</small>
+            <small>Numéro international et message requis</small>
           )}
-          <small>
-            Envoi manuel dans WhatsApp. Après envoi, consigne le message dans la
-            fiche.
-          </small>
         </details>
       )}
     </>
@@ -220,15 +211,15 @@ export function Intelligence({
             </button>
           ))}
         </div>
-        <small>
-          Gris · {prev} / Couleur · {year}. Sélectionne un mois pour explorer
-          les résultats hors archives.
-        </small>
+        <div className="chartKey">
+          <span>{prev}</span>
+          <span>{year}</span>
+        </div>
         <div className="tiles">
           {[
             [m, signed(m)],
             [prev + m.slice(4), signed(prev + m.slice(4))],
-            ["Prévision du mois", forecast],
+            ["Prévision pondérée", forecast],
           ].map(([k, v]) => (
             <div key={k}>
               {k}
@@ -236,11 +227,6 @@ export function Intelligence({
             </div>
           ))}
         </div>
-        <small>
-          Prévision indicative = signé + dossiers ouverts à échéance ce mois,
-          pondérés par leur position dans le pipeline (rang de l’étape divisé
-          par le nombre d’étapes hors perte).
-        </small>
       </section>
       <section>
         <h2>Classement · {m}</h2>
@@ -336,7 +322,6 @@ export function Activity({ s, day, show, admin }: Props & { admin: boolean }) {
       />
       {trash ? (
         <>
-          <p>Ouvre une fiche archivée et utilise Restaurer.</p>
           {s.rows
             .filter((r) => r.archived && match(r.name))
             .map((r) => (
@@ -362,9 +347,7 @@ export function Activity({ s, day, show, admin }: Props & { admin: boolean }) {
               </div>
             </button>
           ))}
-          {events.length > 300 && (
-            <small>300 événements affichés. Affine ta recherche.</small>
-          )}
+          {events.length > 300 && <small>300 derniers événements</small>}
         </>
       )}
     </section>

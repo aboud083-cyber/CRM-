@@ -92,7 +92,7 @@ export async function testBrowser(pg, uid) {
       await p.locator("[name=email]").fill("3@example.com");
       await p.locator("[name=password]").fill("test-only");
       await click(p, "Créer un compte");
-      await p.getByText(/Vérifie tes e-mails/).waitFor();
+      await p.getByText(/E-mail de confirmation envoyé/).waitFor();
       await click(p, "Retour");
     }
     await click(p, "Connexion");

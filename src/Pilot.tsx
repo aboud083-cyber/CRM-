@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { ArrowRight, Sparkles, ChevronRight, Bell } from "lucide-react";
+import { ArrowRight, Search, ChevronRight, Bell } from "lucide-react";
 import { answer, notices, restricted } from "./lib/pilot";
 import { summary, type Row, type Space } from "./lib/model";
 const suggestions = [
-  "Qui rappeler aujourd’hui ?",
-  "Quels dossiers sont prioritaires ?",
-  "Quels rendez-vous ?",
+  "Relances du jour",
+  "Dossiers prioritaires",
+  "Rendez-vous",
   "Dossiers sans suite",
-  "Combien signer ce mois-ci ?",
+  "Potentiel du mois",
 ];
 type Props = { s: Space; day: string; show: (r: Row) => void };
 export function Pilot({ s, day, show }: Props) {
@@ -20,12 +20,7 @@ export function Pilot({ s, day, show }: Props) {
   return (
     <div className="dashboard pilot">
       <section>
-        <div className="bar">
-          <h2>
-            <Sparkles /> sawda CRM V8
-          </h2>
-          <em>Assistant local</em>
-        </div>
+        <h2>Recherche</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -36,16 +31,16 @@ export function Pilot({ s, day, show }: Props) {
           }}
         >
           <input
-            aria-label="Question"
+            aria-label="Recherche de fiche"
             value={input}
             onChange={(e) => type(e.target.value)}
-            placeholder="Question ou nom d’une fiche…"
+            placeholder="Nom de la fiche"
           />
-          <button className="primary" aria-label="Demander">
-            <ArrowRight />
+          <button className="primary" aria-label="Rechercher une fiche">
+            <Search />
           </button>
         </form>
-        <h3>{question}</h3>
+
         <p role="status">{title}</p>
         {!list.length && <small>Aucun résultat dans cet espace.</small>}
         {list.map((r) => {
@@ -82,16 +77,21 @@ export function Pilot({ s, day, show }: Props) {
         })}
       </section>
       <section>
-        <h2>Questions rapides</h2>
+        <h2>Filtres</h2>
         {suggestions.map((q) => (
-          <button key={q} className="line" onClick={() => set(q)}>
+          <button
+            key={q}
+            className="line"
+            aria-pressed={q === question}
+            onClick={() => {
+              set(q);
+              type("");
+            }}
+          >
             {q}
             <ArrowRight />
           </button>
         ))}
-        <p>
-          Réponses calculées dans cet espace par mots-clés. Aucun envoi externe.
-        </p>
       </section>
     </div>
   );
@@ -182,7 +182,7 @@ export function Brief({
   );
   return (
     <details className="brief">
-      <summary>✦ Synthèse et prochaine action</summary>
+      <summary>Synthèse</summary>
       <p>
         {tasks.length} tâche(s) ouverte(s) ·{" "}
         {next
@@ -197,16 +197,14 @@ export function Brief({
           {interactions.map((h, i) => (
             <p key={i}>
               <small>
-                #{r.id.slice(0, 8)} · {h.date} · {h.type}
+                {h.date} · {h.type}
               </small>
               {h.text}
             </p>
           ))}
         </>
       ) : (
-        <p>
-          Quel était le dernier échange ? Ajoute une note dans l’historique.
-        </p>
+        <p>Aucun échange</p>
       )}
       <button
         type="button"

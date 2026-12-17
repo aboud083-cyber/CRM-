@@ -14,7 +14,7 @@ import {
 import { Documents, Compose, Messages, type Remote } from "./Tools";
 import { Finance } from "./Finance";
 import { Wallet, Mail, UsersRound } from "lucide-react";
-import { Sparkles, Bell } from "lucide-react";
+import { ListFilter, Bell } from "lucide-react";
 import { Pilot, Brief, Inbox } from "./Pilot";
 import { automate, notices, restricted } from "./lib/pilot";
 import { useRef } from "react";
@@ -63,7 +63,7 @@ const pages = [
   "Paramètres",
   "Calendrier",
   "Performance",
-  "Assistant",
+  "Suivi",
   "Notifications",
   "Équipes",
   "Messagerie",
@@ -81,7 +81,7 @@ const icons = [
   Settings,
   CalendarDays,
   ChartNoAxesColumn,
-  Sparkles,
+  ListFilter,
   Bell,
   UsersRound,
   Mail,
@@ -185,9 +185,7 @@ export default function App({
           valid &&
           list.teams.find((t) => t.id === team.id)?.rev !== team.rev
         ) {
-          H(
-            "Une nouvelle version est disponible. Ouvre Équipes puis Actualiser les équipes.",
-          );
+          H("Modifications en attente de synchronisation.");
         }
       } catch {
         if (valid) H("Vérification de l’accès impossible. Actualisez la page.");
@@ -388,7 +386,7 @@ export default function App({
         )
       )
         return;
-      if (r.time && !r.due) return H("Choisis une date pour ce rendez-vous.");
+      if (r.time && !r.due) return H("Date du rendez-vous requise.");
       return update(r, by(r.id) ? "Fiche modifiée" : "Création");
     }
     const stages = s.stages.map((_, i) => v("stage" + i));
@@ -684,7 +682,7 @@ export default function App({
           </label>
         )}
         <nav>
-          {[0, 13, 1, 2, 3, 4, 6, 7, 14, 12, 8, 10, 11, 15, 5]
+          {[0, 4, 6, 8, 13, 1, 2, 3, 11, 7, 14, 12, 10, 15, 5]
             .filter(
               (i) =>
                 (i !== 12 || manage) &&
@@ -700,6 +698,7 @@ export default function App({
                   title={p}
                   aria-label={p}
                   className={page === i ? "current" : ""}
+                  data-group={[13, 7, 10].includes(i) || undefined}
                   onClick={() => go(i)}
                 >
                   <Icon />
@@ -724,7 +723,7 @@ export default function App({
             <>
               <span className="avatar">AD</span>
               <div>
-                Alex Dubois<small>Mode démo · local</small>
+                Alex Dubois<small>Démo</small>
               </div>
             </>
           )}
@@ -785,7 +784,7 @@ export default function App({
         {page === 0 ? (
           <>
             <details className="customize">
-              <summary>Personnaliser ma journée</summary>
+              <summary>Affichage</summary>
               <div className="switches">
                 {["Accueil", "Indicateurs", "Actions et priorités"].map((x) => (
                   <label key={x}>
@@ -820,10 +819,7 @@ export default function App({
                   <span /> {finished} / {finished + queue.length} actions
                   terminées
                 </div>
-                <h2>
-                  {logout ? "Ma journée" : "Bonjour, Alex"}
-                  <i>.</i>
-                </h2>
+                <h2>Ma journée</h2>
                 {queue.length ? (
                   <button onClick={() => show(queue[0])}>
                     <Focus /> {finished ? "Continuer" : "Commencer"}{" "}
@@ -832,7 +828,7 @@ export default function App({
                 ) : (
                   <button disabled={!write} onClick={() => add("Tâches")}>
                     <Plus />
-                    Planifier la suite
+                    Nouvelle tâche
                   </button>
                 )}
               </div>
@@ -999,18 +995,14 @@ export default function App({
         ) : page === 5 ? (
           <section key={index}>
             <h2>Configuration de l’espace</h2>
-            <p>
-              Installer sawda CRM · Dans Chrome, ouvre le menu puis « Installer
-              l’application ». Sur iPhone, ouvre Safari puis Partager → Sur
-              l’écran d’accueil.
-            </p>
+
             <form onSubmit={submit}>
               <label>
                 Nom
                 <input name="name" defaultValue={s.name} required />
               </label>
               <Branding s={s} />
-              <h3>Automatisations · 0 pour désactiver</h3>
+              <h3>Automatisations</h3>
               <label>
                 Relance après inactivité (jours)
                 <input
@@ -1051,7 +1043,7 @@ export default function App({
                   ))}
                 </select>
               </label>
-              <h3>Étapes · les deux dernières indiquent succès et échec</h3>
+              <h3>Étapes du pipeline</h3>
               {s.stages.map((x, i) => (
                 <input key={i} name={"stage" + i} defaultValue={x} required />
               ))}
@@ -1090,11 +1082,7 @@ export default function App({
                 />{" "}
                 Créer une relance par dossier ouvert en retard
               </label>
-              <small>
-                Inclut les retards existants. Une tâche par date dépassée, lors
-                de l’ouverture de l’espace ou tant qu’il reste actif. Aucun
-                envoi externe.
-              </small>
+
               <button className="primary" disabled={pending}>
                 Enregistrer
               </button>
@@ -1163,9 +1151,6 @@ export default function App({
             </div>
             {!!matches?.count && (
               <div className="toolbar">
-                <small>
-                  Étiquette identique à une seule organisation active
-                </small>
                 <button
                   onClick={() =>
                     commit({ ...s, rows: matches.linked }, () =>
@@ -1501,10 +1486,7 @@ export default function App({
               </>
             ) : modal === "csv" ? (
               <>
-                <p>
-                  Colonnes attendues dans cet ordre : Nom, Email, Téléphone,
-                  Étiquette
-                </p>
+                <p>CSV · Nom, Email, Téléphone, Étiquette</p>
                 <input
                   type="file"
                   accept=".csv"
@@ -1529,10 +1511,7 @@ export default function App({
                   {imported.length} sur {results.length} lignes
                 </p>
                 {!!upload?.count && (
-                  <p>
-                    {upload.count} contacts seront associés automatiquement par
-                    étiquette identique à une organisation unique.
-                  </p>
+                  <p>{upload.count} associations automatiques</p>
                 )}
                 <button
                   className="primary"

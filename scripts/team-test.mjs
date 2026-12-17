@@ -138,4 +138,4 @@ assert.equal((await call(5, "list")).teams.length, 0);
 if (process.argv.includes("--browser"))
   await (await import("./team-browser.mjs")).testBrowser(pg, uid);
 await pg.close();
-console.log("Tests PostgreSQL V4 réussis");
+console.log("Tests PostgreSQL réussis");

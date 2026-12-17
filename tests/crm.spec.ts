@@ -124,15 +124,17 @@ test("Import des contacts avant les organisations", async ({ page }) => {
   await page.getByText("Éclat Solaire", { exact: true }).click();
   await expect(page.locator("dialog").getByText("Client A")).toBeVisible();
 });
-test("Assistant, brouillon et notifications persistantes", async ({ page }) => {
+test("Suivi, brouillon et notifications persistantes", async ({ page }) => {
   await page.goto("/");
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
-  await click("Assistant");
-  await page.getByLabel("Question", { exact: true }).fill("Camille Laurent");
-  await click("Demander");
+  await click("Suivi");
+  await page
+    .getByLabel("Recherche de fiche", { exact: true })
+    .fill("Camille Laurent");
+  await click("Rechercher une fiche");
   await page.getByRole("button", { name: /^Camille Laurent/ }).click();
-  await page.getByText("✦ Synthèse et prochaine action").click();
+  await page.getByText("Synthèse").click();
   await click("Préparer un brouillon");
   await page.getByLabel("Brouillon").fill("Essai interne sawda CRM");
   await click("Enregistrer sans envoyer");
@@ -201,7 +203,7 @@ test("PDF et messagerie", async ({ page }, info) => {
   await open();
   await page.getByText("Écrire un e-mail").click();
   await page
-    .getByLabel("Message à préparer")
+    .getByLabel("Message", { exact: true })
     .fill("Notre prochain rendez-vous");
   await page.getByText("Garder le brouillon").click();
   await page.reload();
@@ -287,7 +289,7 @@ test("Prospection, WhatsApp, document et restauration", async ({ page }) => {
 });
 test("Pilotage et préférences", async ({ page }) => {
   await page.goto("/");
-  await page.getByText("Personnaliser ma journée").click();
+  await page.getByText("Affichage").click();
   await page.getByLabel("Indicateurs", { exact: true }).uncheck();
   await page.reload();
   await expect(page.locator(".metrics")).toBeHidden();
@@ -320,7 +322,7 @@ test("Vitrine, tarifs et aperçu propriétaire", async ({ page }) => {
     page.getByText("Espace propriétaire", { exact: false }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Tester Stripe" }).first(),
+    page.getByRole("button", { name: "Tester le paiement" }).first(),
   ).toBeDisabled();
   await page.getByLabel("Langue").selectOption("1");
   await page.getByRole("button", { name: "Back" }).click();
