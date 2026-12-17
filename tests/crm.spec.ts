@@ -41,21 +41,19 @@ test("Import de 1 000 lignes, réimport et restauration", async ({ page }) => {
   await btn("Contacts").click();
   const upload = async () => {
     await btn("Importer").click();
-    await page
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "crm.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(
-          [
-            "Nom,Email,Téléphone,Étiquette",
-            ...Array.from(
-              { length: 1000 },
-              (_, i) => "Test " + i + ",a" + i + "@example.com,,",
-            ),
-          ].join("\n"),
-        ),
-      });
+    await page.locator("input[type=file]").setInputFiles({
+      name: "crm.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        [
+          "Nom,Email,Téléphone,Étiquette",
+          ...Array.from(
+            { length: 1000 },
+            (_, i) => "Test " + i + ",a" + i + "@example.com,,",
+          ),
+        ].join("\n"),
+      ),
+    });
   };
   await upload();
   await expect(page.getByText("1000 sur 1000 lignes")).toBeVisible();
@@ -70,4 +68,53 @@ test("Import de 1 000 lignes, réimport et restauration", async ({ page }) => {
   await page.getByText("Test 0", { exact: true }).click();
   await btn("Restaurer").click();
   await expect(page.getByText("Aucun élément à afficher.")).toBeVisible();
+});
+test("Calendrier, glisser-déposer et objectifs", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Calendrier");
+  await click("Nouveau rendez-vous");
+  await page.getByLabel("Nom", { exact: true }).fill("Entretien découverte");
+  await page.locator("input[type=time]").fill("14:30");
+  await click("Enregistrer");
+  await expect(page.getByText("14:30")).toBeVisible();
+  await click("Dossiers");
+  await click("Kanban");
+  const won = page.locator("article").nth(2);
+  await page.locator("article .line").first().dragTo(won);
+  await expect(won.getByText("Refonte du site web")).toBeVisible({
+    timeout: 3000,
+  });
+  await click("Performance");
+  await page.getByLabel(/Objectif mensuel/).fill("3000");
+  await click("Enregistrer");
+  await expect(page.getByText(/50 % de l’objectif/)).toBeVisible();
+  await page.reload();
+  await click("Performance");
+  await expect(page.getByText(/50 % de l’objectif/)).toBeVisible();
+  await click("Mois précédent");
+  await expect(page.getByLabel(/Objectif mensuel/)).toHaveValue("0");
+});
+test("Import des contacts avant les organisations", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  for (const [kind, row] of [
+    ["Contacts", "Client A,,,Éclat Solaire"],
+    ["Organisations", "Éclat Solaire,,,Client"],
+  ]) {
+    await click(kind);
+    await click("Importer");
+    await page
+      .locator("input[type=file]")
+      .setInputFiles({
+        name: "crm.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("Nom,Email,Téléphone,Étiquette\n" + row),
+      });
+    await click("Confirmer");
+  }
+  await page.getByText("Éclat Solaire", { exact: true }).click();
+  await expect(page.locator("dialog").getByText("Client A")).toBeVisible();
 });

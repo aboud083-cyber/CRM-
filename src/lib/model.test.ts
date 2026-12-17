@@ -18,3 +18,36 @@ test("Les clôtures quittent les priorités", () => {
   s.rows.find((r) => r.id === "p0")!.stage = 2;
   expect(summary(s, today(s.zone)).open).toHaveLength(5);
 });
+import { matchOrganizations, sales } from "./model";
+test("Ignore les homonymes et préserve les liens existants", () => {
+  const [s] = demo();
+  const contact = { ...s.rows[0], tag: "Éclat" };
+  const org = {
+    ...contact,
+    kind: "Organisations" as const,
+    id: "o1",
+    name: "ÉCLAT",
+  };
+  expect(
+    matchOrganizations([contact, org, { ...org, id: "o2" }], "2026-03-01")
+      .count,
+  ).toBe(0);
+  expect(
+    matchOrganizations([{ ...contact, link: "manual" }, org], "2026-03-01")
+      .linked[0].link,
+  ).toBe("manual");
+});
+test("Ventes datées, hors archives et réouvertures", () => {
+  const [s] = demo();
+  const win = { ...s.rows[1], stage: 2, wonOn: "2026-02-01" };
+  s.rows = [
+    win,
+    { ...win, archived: true },
+    { ...win, stage: 0 },
+    { ...win, wonOn: undefined },
+  ];
+  const report = sales(s, "2026-02");
+  expect(report.value).toBe(1500);
+  expect(report.unknown).toHaveLength(1);
+  expect(report.total("2026-01")).toBe(0);
+});

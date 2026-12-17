@@ -1,3 +1,6 @@
+import { useRef } from "react";
+import { Analytics, Calendar } from "./Views";
+import { matchOrganizations } from "./lib/model";
 import Horizon from "./Horizon";
 import { Focus, ArrowRight, Sun, Moon } from "lucide-react";
 import { useState, useEffect, type FormEvent } from "react";
@@ -35,7 +38,13 @@ import {
 } from "./lib/model";
 const kinds: Kind[] = ["Contacts", "Organisations", "Dossiers", "Tâches"];
 const singular = ["contact", "organisation", "dossier", "tâche"];
-const pages = ["Aujourd’hui", ...kinds, "Paramètres"];
+const pages = [
+  "Aujourd’hui",
+  ...kinds,
+  "Paramètres",
+  "Calendrier",
+  "Performance",
+];
 const icons = [
   LayoutDashboard,
   Users,
@@ -43,6 +52,8 @@ const icons = [
   Folder,
   SquareCheckBig,
   Settings,
+  CalendarDays,
+  ChartNoAxesColumn,
 ];
 const date = (d: string, full = false) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
@@ -109,7 +120,7 @@ export default function App({
     G("");
     J("");
   }
-  function add(k: Kind, link?: string) {
+  function add(k: Kind, link?: string, appointment?: string) {
     close();
     E({
       id: id(),
@@ -120,7 +131,8 @@ export default function App({
       link,
       history: [],
       stage: k === "Dossiers" ? 0 : undefined,
-      due: k === "Tâches" ? d : undefined,
+      due: k === "Tâches" ? appointment || d : undefined,
+      time: appointment ? "09:00" : undefined,
     });
   }
   async function commit(next: Space, after = close, newSpace = false) {
@@ -143,6 +155,13 @@ export default function App({
   function update(row: Row, text: string, type = "Modification") {
     const old = by(row.id),
       moved = row.kind === "Dossiers" && old?.stage !== row.stage;
+    if (row.kind === "Dossiers") {
+      const won = row.stage === s.stages.length - 2;
+      row = {
+        ...row,
+        wonOn: won ? row.wonOn || (moved ? d : undefined) : undefined,
+      };
+    }
     const event = {
       type,
       text: moved ? text + " · " + s.stages[row.stage!] : text,
@@ -191,10 +210,13 @@ export default function App({
         blocked: !!v("blocked"),
         high: !!v("high"),
         due: v("due"),
+        time: v("time") || undefined,
+        wonOn: v("wonOn") || undefined,
         link: v("link"),
         amount: v("amount") ? Number(v("amount")) : undefined,
         stage: editing === 2 ? Number(v("stage")) : undefined,
       };
+      if (r.time && !r.due) return H("Choisis une date pour ce rendez-vous.");
       return update(r, by(r.id) ? "Fiche modifiée" : "Création");
     }
     const stages = s.stages.map((_, i) => v("stage" + i));
@@ -236,11 +258,26 @@ export default function App({
     close();
     V(r.id);
   }
+  const pressedCard = useRef<string | null>(null);
   function line(r: Row) {
     const parent = by(r.link),
       task = r.kind === "Tâches";
     return (
-      <div key={r.id} className="line">
+      <div
+        key={r.id}
+        className="line"
+        draggable={page === 3 && board && !pending && !r.archived}
+        onPointerDown={() => {
+          pressedCard.current = r.id;
+        }}
+        onDragStart={(e) => {
+          e.dataTransfer.setData(
+            "application/x-voltane",
+            pressedCard.current ?? r.id,
+          );
+          e.dataTransfer.effectAllowed = "move";
+        }}
+      >
         {task ? (
           <button
             disabled={pending}
@@ -258,7 +295,15 @@ export default function App({
         <button className="grow" onClick={() => show(r)}>
           <strong>{r.name}</strong>
           <small>
-            {[parent?.name, by(parent?.link)?.name, r.email, r.tag, r.owner]
+            {[
+              r.time,
+              parent?.name,
+              by(parent?.link)?.name,
+              r.amount != null ? r.amount + " " + s.currency : null,
+              r.email,
+              r.tag === parent?.name ? null : r.tag,
+              r.owner,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </small>
@@ -379,6 +424,9 @@ export default function App({
       ).includes(norm(query)),
     )
     .slice(0, 8);
+  const matches = page === 1 ? matchOrganizations(s.rows, d) : null;
+  const upload =
+    modal === "csv" ? matchOrganizations([...imported, ...s.rows], d) : null;
   const popup = !!(edit || active || modal);
   useEffect(() => {
     if (popup) {
@@ -391,7 +439,7 @@ export default function App({
     <>
       <aside className={menu ? "shown" : ""}>
         <h2>
-          <Orbit /> Sillage
+          <Orbit /> Voltane
         </h2>
         <label className="switch">
           <Building2 />
@@ -418,7 +466,8 @@ export default function App({
           <ChevronDown size={16} />
         </label>
         <nav>
-          {pages.map((p, i) => {
+          {[0, 1, 2, 3, 4, 6, 7, 5].map((i) => {
+            const p = pages[i];
             const Icon = icons[i];
             return (
               <button
@@ -470,7 +519,7 @@ export default function App({
           >
             {light ? <Moon /> : <Sun />}
           </button>
-          {page !== 5 && (
+          {page < 5 && (
             <button className="primary" onClick={() => add(kind || "Contacts")}>
               <Plus />
               Ajouter {page === 2 || page === 4 ? "une" : "un"}{" "}
@@ -609,6 +658,23 @@ export default function App({
               </section>
             </div>
           </>
+        ) : page === 6 ? (
+          <Calendar
+            key={index}
+            rows={rows}
+            day={d}
+            zone={s.zone}
+            show={show}
+            add={(date) => add("Tâches", undefined, date)}
+          />
+        ) : page === 7 ? (
+          <Analytics
+            key={index}
+            s={s}
+            day={d}
+            show={show}
+            save={(targets) => commit({ ...s, targets })}
+          />
         ) : page === 5 ? (
           <section key={index}>
             <h2>Configuration de l’espace</h2>
@@ -726,14 +792,52 @@ export default function App({
                 </>
               )}
             </div>
-            {report && <p>{report}</p>}
+            {!!matches?.count && (
+              <div className="toolbar">
+                <small>
+                  Étiquette identique à une seule organisation active
+                </small>
+                <button
+                  onClick={() =>
+                    commit({ ...s, rows: matches.linked }, () =>
+                      J(matches.count + " associations enregistrées"),
+                    )
+                  }
+                >
+                  Associer les contacts ({matches.count})
+                </button>
+              </div>
+            )}
+            {report && <p role="status">{report}</p>}
             {!visible.length ? (
               empty
             ) : page === 3 && board ? (
               <div className="board">
                 {s.stages.map((name, i) => (
-                  <article key={i}>
-                    <h3>{name}</h3>
+                  <article
+                    key={i}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.currentTarget.classList.add("drop");
+                    }}
+                    onDragLeave={(e) =>
+                      e.currentTarget.classList.remove("drop")
+                    }
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.currentTarget.classList.remove("drop");
+                      const r = visible.find(
+                        (v) =>
+                          v.id ===
+                          e.dataTransfer.getData("application/x-voltane"),
+                      );
+                      if (r && !pending && !r.archived && r.stage !== i)
+                        update({ ...r, stage: i }, "Étape modifiée");
+                    }}
+                  >
+                    <h3>
+                      {name} · {visible.filter((r) => r.stage === i).length}
+                    </h3>
                     {visible.filter((r) => r.stage === i).map(line)}
                   </article>
                 ))}
@@ -810,6 +914,8 @@ export default function App({
                   active.phone,
                   active.tag,
                   active.due,
+                  active.time,
+                  active.wonOn && "Signature le " + active.wonOn,
                   active.amount != null ? active.amount + " " + s.currency : "",
                 ]
                   .filter(Boolean)
@@ -934,11 +1040,17 @@ export default function App({
               <p>
                 {imported.length} sur {results.length} lignes
               </p>
+              {!!upload?.count && (
+                <p>
+                  {upload.count} contacts seront associés automatiquement par
+                  étiquette identique à une organisation unique.
+                </p>
+              )}
               <button
                 className="primary"
                 disabled={!imported.length || pending}
                 onClick={() =>
-                  commit({ ...s, rows: [...imported, ...s.rows] }, () => {
+                  commit({ ...s, rows: upload!.linked }, () => {
                     J(imported.length + " fiches importées");
                     close();
                   })
@@ -1013,10 +1125,22 @@ export default function App({
                       </label>
                     </>
                   ) : (
-                    <label>
-                      Échéance
-                      <input type="date" name="due" defaultValue={edit.due} />
-                    </label>
+                    <>
+                      <label>
+                        Échéance
+                        <input type="date" name="due" defaultValue={edit.due} />
+                      </label>
+                      {editing === 3 && (
+                        <label>
+                          Heure du rendez-vous ({s.zone})
+                          <input
+                            type="time"
+                            name="time"
+                            defaultValue={edit.time}
+                          />
+                        </label>
+                      )}
+                    </>
                   )}
                   {editing === 2 && (
                     <>
@@ -1025,6 +1149,15 @@ export default function App({
                         <select name="stage" defaultValue={edit.stage}>
                           {options}
                         </select>
+                      </label>
+                      <label>
+                        Date de signature (étape gagnée)
+                        <input
+                          type="date"
+                          name="wonOn"
+                          defaultValue={edit.wonOn}
+                          max={d}
+                        />
                       </label>
                       <label>
                         Montant ({s.currency})

@@ -86,7 +86,7 @@ function Root() {
   return (
     <main>
       <section>
-        <h2>Sillage CRM</h2>
+        <h2>Voltane CRM</h2>
         {db && !user ? (
           <form
             onSubmit={async (e) => {

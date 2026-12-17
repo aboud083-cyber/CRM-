@@ -7,6 +7,8 @@ export type Row = {
   created: string;
   link?: string;
   due?: string;
+  time?: string;
+  wonOn?: string;
   email?: string;
   phone?: string;
   tag?: string;
@@ -25,6 +27,7 @@ export type Space = {
   stages: string[];
   rows: Row[];
   weights: number[];
+  targets?: Record<string, number>;
   rule: string;
 };
 export const templates = {
@@ -166,4 +169,47 @@ export function demo() {
       });
   });
   return [s, blank("Studio Rivage", "Commerce")];
+}
+
+// Les étiquettes des anciens CSV correspondent au nom de l’organisation.
+export function matchOrganizations(rows: Row[], day: string) {
+  const key = (value: string) =>
+    value.trim().normalize("NFC").toLocaleLowerCase("fr");
+  const orgs = new Map<string, string | null>();
+  for (const r of rows)
+    if (!r.archived && r.kind === "Organisations") {
+      const k = key(r.name);
+      orgs.set(k, orgs.has(k) ? null : r.id);
+    }
+  let count = 0;
+  const linked = rows.map((r) => {
+    if (r.kind !== "Contacts" || r.archived || r.link || !r.tag) return r;
+    const link = orgs.get(key(r.tag));
+    if (!link) return r;
+    count++;
+    return {
+      ...r,
+      link,
+      history: [{ date: day, type: "Association", text: r.tag }, ...r.history],
+    };
+  });
+  return { linked, count };
+}
+export function sales(s: Space, month: string) {
+  const deals = s.rows.filter((r) => !r.archived && r.kind === "Dossiers");
+  const won = deals.filter((r) => r.stage === s.stages.length - 2);
+  const sum = (list: Row[]) =>
+    list.reduce((v, r) => v + Math.round((r.amount ?? 0) * 100), 0) / 100;
+  const total = (m: string) => sum(won.filter((r) => r.wonOn?.startsWith(m)));
+  const bars = s.stages.map((label, i) => {
+    const list = deals.filter((r) => r.stage === i);
+    return { label, value: sum(list), count: list.length };
+  });
+  return {
+    bars,
+    total,
+    unknown: won.filter((r) => !r.wonOn),
+    value: total(month),
+    target: s.targets?.[month] ?? 0,
+  };
 }
