@@ -9,6 +9,7 @@ export type Row = {
   due?: string;
   time?: string;
   wonOn?: string;
+  lostOn?: string;
   trigger?: string;
   email?: string;
   phone?: string;
@@ -19,7 +20,7 @@ export type Row = {
   blocked?: boolean;
   done?: boolean;
   archived?: boolean;
-  history: { date: string; text: string; type: string }[];
+  history: { subject?: string; date: string; text: string; type: string }[];
 };
 export type Space = {
   name: string;
@@ -209,7 +210,31 @@ export function sales(s: Space, month: string) {
     const list = deals.filter((r) => r.stage === i);
     return { label, value: sum(list), count: list.length };
   });
+  const wins = won.filter((r) => r.wonOn?.startsWith(month)),
+    losses = deals.filter(
+      (r) => r.stage === s.stages.length - 1 && r.lostOn?.startsWith(month),
+    );
+  const performance = [
+    ...new Set([...wins, ...losses].map((r) => r.owner)),
+  ].map((owner) => {
+    const signed = wins.filter((r) => r.owner === owner),
+      lost = losses.filter((r) => r.owner === owner).length;
+    const days = signed
+      .map((r) => (Date.parse(r.wonOn!) - Date.parse(r.created)) / 86400000)
+      .filter((n) => n >= 0);
+    return {
+      owner,
+      count: signed.length,
+      lost,
+      rate: Math.round((100 * signed.length) / (signed.length + lost)),
+      average: signed.length ? sum(signed) / signed.length : null,
+      cycle: days.length
+        ? Math.round(days.reduce((a, b) => a + b) / days.length)
+        : null,
+    };
+  });
   return {
+    performance,
     bars,
     total,
     unknown: won.filter((r) => !r.wonOn),

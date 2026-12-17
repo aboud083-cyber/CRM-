@@ -47,3 +47,19 @@ Les espaces partagés utilisent des documents JSON versionnés et une fonction P
 
 - `npm run test:teams` vérifie la migration deux fois et les permissions PostgreSQL sur PGlite avec cinq identités simulées.
 - `npm run test:teams:browser` ajoute deux sessions Chromium avec Auth et transport Supabase simulés et les vraies requêtes SQL locales. Définir CHROMIUM_PATH si nécessaire.
+
+## Voltane V5
+
+Une base V4 à jour ne nécessite aucune nouvelle migration. Dans Supabase → Authentication → URL Configuration, définir Site URL sur le domaine HTTPS de production et autoriser la même adresse avec son / final dans Redirect URLs. Tester « Mot de passe oublié » depuis cette adresse.
+
+Dans Vercel → projet CRM → Settings → Environment Variables, conserver VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY. Ajouter côté serveur, sans préfixe VITE_, les variables des services souhaités puis redéployer.
+
+- VOLTANE_USERS contient les adresses des comptes Supabase vérifiés autorisés, séparées par une virgule.
+- OPENAI_API_KEY active la rédaction. OPENAI_MODEL est facultatif et vaut gpt-4.1-mini par défaut. Après confirmation, OpenAI reçoit le nom de la fiche et jusqu’à dix interactions consignées. Vérifier les autorisations de traitement des données et définir les budgets des fournisseurs.
+- RESEND_API_KEY et VOLTANE_FROM activent l’envoi. Utiliser une adresse sur un domaine vérifié chez Resend. Le destinataire provient de la fiche ou de ses liens. L’historique indique l’acceptation par Resend. Les réponses arrivent à l’adresse du compte connecté. Aucune synchronisation de boîte de réception.
+
+Les services nécessitent la fonction Vercel /api/voltane. La démo fonctionne sans ces services. Les PDF sont générés localement pour une prestation avec numérotation manuelle. Seul un résumé reste dans l’historique. Archiver les fichiers et vérifier les mentions légales. Les statistiques par responsable utilisent les clôtures datées, hors archives. Les pertes antérieures sans date sont exclues.
+
+Pour installer depuis le site HTTPS, utiliser Installer dans Chrome ou Partager puis Sur l’écran d’accueil dans Safari sur iPhone. Hors connexion, seule une page de reprise est disponible.
+
+Tests supplémentaires avec npm run test:services pour les fournisseurs simulés, npm run test:teams:browser pour les équipes et la récupération de compte simulée et npm run test:e2e pour les parcours en démo.

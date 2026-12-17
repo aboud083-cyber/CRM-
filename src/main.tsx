@@ -19,7 +19,16 @@ async function teamRequest(op: string, args: Record<string, unknown>) {
   return data;
 }
 const storage = "sillage-v1";
+if (
+  import.meta.env.PROD &&
+  "serviceWorker" in navigator &&
+  location.protocol === "https:"
+)
+  void navigator.serviceWorker.register("/sw.js").catch(() => {});
 function Root() {
+  const [forgot, F] = useState(false),
+    [recovery, C] = useState(false);
+
   const [user, U] = useState<string>(),
     [data, D] = useState<Space[]>(),
     [msg, M] = useState(""),
@@ -42,7 +51,13 @@ function Root() {
       }
       return;
     }
-    const { data } = db.auth.onAuthStateChange((_, session) => {
+    const { data } = db.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        C(true);
+        M("");
+      }
+      if (!session) C(false);
+
       U(session?.user.id);
       if (!session) D(undefined);
     });
@@ -86,11 +101,99 @@ function Root() {
     } else localStorage.setItem(storage, JSON.stringify(spaces));
     D(spaces);
   }
+  if (db && ((recovery && user) || (forgot && !user)))
+    return (
+      <main>
+        <section>
+          <h2>{recovery ? "Nouveau mot de passe" : "Mot de passe oublié"}</h2>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              if (recovery) {
+                const password = String(f.get("password"));
+                if (password !== f.get("confirm"))
+                  return M("Les mots de passe diffèrent.");
+                const { error } = await db.auth.updateUser({ password });
+                if (error) return M(error.message);
+                C(false);
+                F(false);
+                M("");
+              } else {
+                const { error } = await db.auth.resetPasswordForEmail(
+                  String(f.get("email")),
+                  { redirectTo: location.origin + "/" },
+                );
+                M(
+                  error
+                    ? "Demande impossible. Réessaie plus tard."
+                    : "Si ce compte existe, un lien a été envoyé.",
+                );
+              }
+            }}
+          >
+            {recovery ? (
+              <>
+                <input
+                  required
+                  type="password"
+                  name="password"
+                  minLength={8}
+                  placeholder="Nouveau mot de passe"
+                />
+                <input
+                  required
+                  type="password"
+                  name="confirm"
+                  minLength={8}
+                  placeholder="Confirmer le mot de passe"
+                />
+              </>
+            ) : (
+              <input required type="email" name="email" placeholder="E-mail" />
+            )}
+            <button className="primary">
+              {recovery ? "Enregistrer" : "Envoyer le lien"}
+            </button>
+          </form>
+          {msg}
+          <button
+            onClick={() => {
+              if (recovery) void db.auth.signOut();
+              F(false);
+              M("");
+            }}
+          >
+            Retour à la connexion
+          </button>
+        </section>
+      </main>
+    );
   if (data)
     return (
       <App
         key={user}
         user={user}
+        remote={
+          db
+            ? async (body) => {
+                const { data } = await db.auth.getSession();
+                if (!data.session) throw Error("Reconnecte-toi.");
+                const response = await fetch("/api/voltane", {
+                  method: "POST",
+                  headers: {
+                    Authorization: "Bearer " + data.session.access_token,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify(body),
+                });
+                const result = await response.json().catch(() => null);
+                if (!response.ok || !result)
+                  throw Error(result?.error || "Service indisponible.");
+                return result;
+              }
+            : undefined
+        }
         request={db ? teamRequest : undefined}
         spaces={data}
         save={save}
@@ -113,7 +216,10 @@ function Root() {
               const register =
                 (e.nativeEvent as SubmitEvent).submitter?.id === "register";
               const { error } = await (register
-                ? db.auth.signUp(credentials)
+                ? db.auth.signUp({
+                    ...credentials,
+                    options: { emailRedirectTo: location.origin + "/" },
+                  })
                 : db.auth.signInWithPassword(credentials));
               M(
                 error?.message ||
@@ -131,6 +237,15 @@ function Root() {
             />
             <button className="primary">Connexion</button>
             <button id="register">Créer un compte</button>
+            <button
+              type="button"
+              onClick={() => {
+                F(true);
+                M("");
+              }}
+            >
+              Mot de passe oublié ?
+            </button>
           </form>
         ) : (
           !msg && "Chargement…"

@@ -11,10 +11,12 @@
     "lint": "eslint src",
     "test:e2e": "playwright test tests",
     "test:teams": "node scripts/team-test.mjs",
-    "test:teams:browser": "node scripts/team-test.mjs --browser"
+    "test:teams:browser": "node scripts/team-test.mjs --browser",
+    "test:services": "node --test scripts/services-test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.93.0",
     "papaparse": "^5.7.2",
     "react": "^19.3.1",

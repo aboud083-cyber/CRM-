@@ -7,7 +7,8 @@ import {
   type Team,
   type Request,
 } from "./Team";
-import { UsersRound } from "lucide-react";
+import { Documents, Compose, Messages, type Remote } from "./Tools";
+import { Mail, UsersRound } from "lucide-react";
 import { Sparkles, Bell } from "lucide-react";
 import { Pilot, Brief, Inbox } from "./Pilot";
 import { automate, notices, restricted } from "./lib/pilot";
@@ -60,6 +61,7 @@ const pages = [
   "Assistant",
   "Notifications",
   "Équipes",
+  "Messagerie",
 ];
 const icons = [
   LayoutDashboard,
@@ -73,6 +75,7 @@ const icons = [
   Sparkles,
   Bell,
   UsersRound,
+  Mail,
 ];
 const date = (d: string, full = false) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
@@ -86,11 +89,13 @@ const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 export default function App({
   spaces,
+  remote,
   request,
   user,
   save,
   logout,
 }: {
+  remote?: Remote;
   request?: Request;
   user?: string;
   spaces: Space[];
@@ -113,6 +118,7 @@ export default function App({
     [csv, C] = useState<string[][]>([]),
     [report, J] = useState(""),
     [tick, T] = useState(0);
+  const [sending, lock] = useState(false);
   const [team, setTeam] = useState<Team>();
   const [seenTeam, mark] = useState<string[]>([]);
   const role = team?.role ?? "admin",
@@ -228,18 +234,28 @@ export default function App({
       W(false);
     }
   }
-  function update(row: Row, text: string, type = "Modification") {
+  function update(
+    row: Row,
+    text: string,
+    type = "Modification",
+    subject?: string,
+  ) {
     const old = by(row.id),
       moved = row.kind === "Dossiers" && old?.stage !== row.stage;
     if (row.kind === "Dossiers") {
       const won = row.stage === s.stages.length - 2;
       row = {
         ...row,
+        lostOn:
+          row.stage === s.stages.length - 1
+            ? row.lostOn || (moved ? d : undefined)
+            : undefined,
         wonOn: won ? row.wonOn || (moved ? d : undefined) : undefined,
       };
     }
     const event = {
       type,
+      ...(subject ? { subject } : {}),
       text: moved ? text + " · " + s.stages[row.stage!] : text,
       date:
         d + " " + new Date().toLocaleTimeString("fr-FR", { timeZone: s.zone }),
@@ -582,7 +598,7 @@ export default function App({
           </label>
         )}
         <nav>
-          {[0, 1, 2, 3, 4, 6, 7, 8, 10, 5]
+          {[0, 1, 2, 3, 4, 6, 7, 8, 10, 11, 5]
             .filter((i) => (i !== 5 || admin) && (i !== 8 || write))
             .map((i) => {
               const p = pages[i];
@@ -788,6 +804,8 @@ export default function App({
               </section>
             </div>
           </>
+        ) : page === 11 ? (
+          <Messages rows={rows} show={show} />
         ) : page === 10 ? (
           <TeamPage
             key={team?.id || "private"}
@@ -832,6 +850,11 @@ export default function App({
         ) : page === 5 ? (
           <section key={index}>
             <h2>Configuration de l’espace</h2>
+            <p>
+              Installer Voltane · Dans Chrome, ouvre le menu puis « Installer
+              l’application ». Sur iPhone, ouvre Safari puis Partager → Sur
+              l’écran d’accueil.
+            </p>
             <form onSubmit={submit}>
               <label>
                 Nom
@@ -1026,393 +1049,451 @@ export default function App({
         )}
       </main>
       {popup && (
-        <dialog onCancel={close}>
-          <div className="bar">
-            <h2>
-              {modal === "find"
-                ? "Recherche rapide"
-                : active?.name ||
-                  (edit
-                    ? (edit.name ? "Modifier" : "Ajouter") +
-                      " · " +
-                      singular[editing!]
-                    : modal === "space"
-                      ? "Nouvel espace"
-                      : "Importer un CSV")}
-            </h2>
-            <button aria-label="Fermer" onClick={close}>
-              <X />
-            </button>
-          </div>
-          {error && <p role="alert">{error}</p>}
-          {modal === "find" ? (
-            <>
-              <input
-                autoFocus
-                className="quick"
-                placeholder="Nom, téléphone, e-mail…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && hits.length) show(hits[0]);
-                }}
-              />
-              {!hits.length && empty}
-              {hits.map((r) => (
-                <button className="line" key={r.id} onClick={() => show(r)}>
-                  <div className="grow">
-                    {r.name}
-                    <small>{r.kind}</small>
-                  </div>
-                  <ArrowUpRight />
-                </button>
-              ))}
-            </>
-          ) : active ? (
-            <>
-              <p>
-                {active.owner} · {active.created}{" "}
-                {active.stage != null && " · " + s.stages[active.stage]}
-              </p>
-              {active.link && (
-                <button onClick={() => show(by(active.link)!)}>
-                  {by(active.link)?.name}
-                  <ChevronRight />
-                </button>
-              )}
-              <p>
-                {[
-                  active.email,
-                  active.phone,
-                  active.tag,
-                  active.due,
-                  active.time,
-                  active.wonOn && "Signature le " + active.wonOn,
-                  active.amount != null ? active.amount + " " + s.currency : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-              {blocked(active) && (
-                <em className="late">
-                  Opposition au contact · revue interne uniquement
-                </em>
-              )}
-              {ranked
-                .find((x) => x.r === active)
-                ?.reasons.map((x) => (
-                  <p key={x}>{x}</p>
-                ))}
-              {write && (
-                <div className="toolbar">
-                  <button
-                    onClick={() => {
-                      close();
-                      E(active);
-                    }}
-                  >
-                    Modifier
-                  </button>
-                  {active.kind === "Tâches" && !active.done && (
-                    <button
-                      className="primary"
-                      disabled={pending}
-                      onClick={() =>
-                        update({ ...active, done: true }, "Terminée")
-                      }
-                    >
-                      <Check />
-                      Terminer
-                    </button>
-                  )}
-                  {active.kind !== "Tâches" && (
-                    <button onClick={() => add("Tâches", active.id)}>
-                      + Tâche
-                    </button>
-                  )}
-                  {["Contacts", "Organisations"].includes(active.kind) && (
-                    <button onClick={() => add("Dossiers", active.id)}>
-                      + Dossier
-                    </button>
-                  )}
-                  <button
-                    onClick={() =>
-                      update(
-                        { ...active, archived: !active.archived },
-                        "Archivage",
-                      )
-                    }
-                  >
-                    {active.archived ? "Restaurer" : "Archiver"}
-                  </button>
-                </div>
-              )}
-              {rows.filter((r) => r.link === active.id).map(line)}
-              {write && !active.archived && active.kind !== "Tâches" && (
-                <Brief
-                  key={"brief-" + active.id}
-                  tasks={tasks.filter((t) => t.link === active.id)}
-                  r={active}
-                  day={d}
-                  pending={pending}
-                  blocked={blocked(active)}
-                  save={(text) => update(active, text, "Brouillon")}
-                  plan={(name) => {
-                    close();
-                    E({
-                      id: id(),
-                      kind: "Tâches",
-                      name,
-                      owner: active.owner,
-                      created: d,
-                      due: d,
-                      link: active.id,
-                      history: [],
-                    });
+        <dialog
+          onCancel={(e) => {
+            if (sending) e.preventDefault();
+            else close();
+          }}
+        >
+          {sending && <p role="status">Requête en cours…</p>}
+          <div inert={sending}>
+            <div className="bar">
+              <h2>
+                {modal === "find"
+                  ? "Recherche rapide"
+                  : active?.name ||
+                    (edit
+                      ? (edit.name ? "Modifier" : "Ajouter") +
+                        " · " +
+                        singular[editing!]
+                      : modal === "space"
+                        ? "Nouvel espace"
+                        : "Importer un CSV")}
+              </h2>
+              <button aria-label="Fermer" onClick={close}>
+                <X />
+              </button>
+            </div>
+            {error && <p role="alert">{error}</p>}
+            {modal === "find" ? (
+              <>
+                <input
+                  autoFocus
+                  className="quick"
+                  placeholder="Nom, téléphone, e-mail…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && hits.length) show(hits[0]);
                   }}
                 />
-              )}
-              <h3>Historique</h3>
-              {write && (
-                <form
-                  key={active.id}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const f = new FormData(e.currentTarget);
-                    if (String(f.get("text")).trim())
-                      update(
-                        active,
-                        String(f.get("text")),
-                        String(f.get("type")),
-                      );
-                  }}
-                >
-                  <select name="type">
-                    {[
-                      "Note",
-                      "Appel",
-                      "Message",
-                      "Rendez-vous",
-                      "Brouillon",
-                    ].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                  <textarea
-                    name="text"
-                    required
-                    placeholder="Ajouter une note…"
-                  />
-                  <button className="primary">Consigner</button>
-                </form>
-              )}
-              {active.history.map((h, i) => (
-                <p key={i}>
-                  <small>
-                    {h.date} · {h.type}
-                  </small>
-                  {h.text}
-                </p>
-              ))}
-            </>
-          ) : modal === "csv" ? (
-            <>
-              <p>
-                Colonnes attendues dans cet ordre : Nom, Email, Téléphone,
-                Étiquette
-              </p>
-              <input
-                type="file"
-                accept=".csv"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const parsed = Papa.parse<string[]>(await file.text(), {
-                    skipEmptyLines: "greedy",
-                  });
-                  C([]);
-                  H("");
-                  if (
-                    parsed.errors.length ||
-                    parsed.data[0]?.join("|") !==
-                      "Nom|Email|Téléphone|Étiquette"
-                  )
-                    return H("Format CSV incorrect");
-                  C(parsed.data);
-                }}
-              />
-              <p>
-                {imported.length} sur {results.length} lignes
-              </p>
-              {!!upload?.count && (
+                {!hits.length && empty}
+                {hits.map((r) => (
+                  <button className="line" key={r.id} onClick={() => show(r)}>
+                    <div className="grow">
+                      {r.name}
+                      <small>{r.kind}</small>
+                    </div>
+                    <ArrowUpRight />
+                  </button>
+                ))}
+              </>
+            ) : active ? (
+              <>
                 <p>
-                  {upload.count} contacts seront associés automatiquement par
-                  étiquette identique à une organisation unique.
+                  {active.owner} · {active.created}{" "}
+                  {active.stage != null && " · " + s.stages[active.stage]}
                 </p>
-              )}
-              <button
-                className="primary"
-                disabled={!imported.length || pending}
-                onClick={() =>
-                  commit({ ...s, rows: upload!.linked }, () => {
-                    J(imported.length + " fiches importées");
-                    close();
-                  })
-                }
-              >
-                Confirmer
-              </button>
-              {results.map((x, i) => (
-                <p key={i}>
-                  {i + 2} · {csv[i + 1][0]} · {x}
+                {active.link && (
+                  <button onClick={() => show(by(active.link)!)}>
+                    {by(active.link)?.name}
+                    <ChevronRight />
+                  </button>
+                )}
+                <p>
+                  {[
+                    active.email,
+                    active.phone,
+                    active.tag,
+                    active.due,
+                    active.time,
+                    active.wonOn && "Signature le " + active.wonOn,
+                    active.amount != null
+                      ? active.amount + " " + s.currency
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
-              ))}
-            </>
-          ) : (
-            <form onSubmit={submit}>
-              <label>
-                Nom
-                <input required name="name" defaultValue={edit?.name} />
-              </label>
-              {edit ? (
-                <>
-                  <label>
-                    Responsable
-                    {team ? (
-                      <select
-                        disabled={!manage}
-                        name="owner"
-                        defaultValue={edit.owner}
+                {blocked(active) && (
+                  <em className="late">
+                    Opposition au contact · revue interne uniquement
+                  </em>
+                )}
+                {ranked
+                  .find((x) => x.r === active)
+                  ?.reasons.map((x) => (
+                    <p key={x}>{x}</p>
+                  ))}
+                {write && (
+                  <div className="toolbar">
+                    <button
+                      onClick={() => {
+                        close();
+                        E(active);
+                      }}
+                    >
+                      Modifier
+                    </button>
+                    {active.kind === "Tâches" && !active.done && (
+                      <button
+                        className="primary"
+                        disabled={pending}
+                        onClick={() =>
+                          update({ ...active, done: true }, "Terminée")
+                        }
                       >
-                        {team.members
-                          .filter((m) => m.role !== "reader")
-                          .map((m) => (
-                            <option key={m.id}>{m.email}</option>
-                          ))}
-                      </select>
-                    ) : (
-                      <input name="owner" defaultValue={edit.owner} />
+                        <Check />
+                        Terminer
+                      </button>
                     )}
-                  </label>
-                  <label>
-                    Étiquette
-                    <input name="tag" defaultValue={edit.tag} />
-                  </label>
-                  {editing !== 1 && (
+                    {active.kind !== "Tâches" && (
+                      <button onClick={() => add("Tâches", active.id)}>
+                        + Tâche
+                      </button>
+                    )}
+                    {["Contacts", "Organisations"].includes(active.kind) && (
+                      <button onClick={() => add("Dossiers", active.id)}>
+                        + Dossier
+                      </button>
+                    )}
+                    <button
+                      onClick={() =>
+                        update(
+                          { ...active, archived: !active.archived },
+                          "Archivage",
+                        )
+                      }
+                    >
+                      {active.archived ? "Restaurer" : "Archiver"}
+                    </button>
+                  </div>
+                )}
+                {rows.filter((r) => r.link === active.id).map(line)}
+                {manage && !active.archived && active.kind === "Dossiers" && (
+                  <Documents
+                    key={"pdf" + active.id}
+                    r={active}
+                    client={by(active.link)}
+                    s={s}
+                    day={d}
+                    pending={pending}
+                    save={(text, type, subject) =>
+                      update(active, text, type, subject)
+                    }
+                  />
+                )}
+                {write &&
+                  !active.archived &&
+                  !blocked(active) &&
+                  active.kind !== "Tâches" && (
+                    <Compose
+                      key={"mail" + active.id}
+                      r={active}
+                      to={
+                        active.email ||
+                        by(active.link)?.email ||
+                        by(by(active.link)?.link)?.email
+                      }
+                      remote={
+                        remote
+                          ? (body) => {
+                              lock(true);
+                              return remote({
+                                ...body,
+                                id: active.id,
+                                index,
+                                team: team?.id,
+                              }).finally(() => lock(false));
+                            }
+                          : undefined
+                      }
+                      pending={pending}
+                      save={(text, type, subject) =>
+                        update(active, text, type, subject)
+                      }
+                    />
+                  )}
+                {write && !active.archived && active.kind !== "Tâches" && (
+                  <Brief
+                    key={"brief-" + active.id}
+                    tasks={tasks.filter((t) => t.link === active.id)}
+                    r={active}
+                    day={d}
+                    pending={pending}
+                    blocked={blocked(active)}
+                    save={(text) => update(active, text, "Brouillon")}
+                    plan={(name) => {
+                      close();
+                      E({
+                        id: id(),
+                        kind: "Tâches",
+                        name,
+                        owner: active.owner,
+                        created: d,
+                        due: d,
+                        link: active.id,
+                        history: [],
+                      });
+                    }}
+                  />
+                )}
+                <h3>Historique</h3>
+                {write && (
+                  <form
+                    key={active.id}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      if (String(f.get("text")).trim())
+                        update(
+                          active,
+                          String(f.get("text")),
+                          String(f.get("type")),
+                        );
+                    }}
+                  >
+                    <select name="type">
+                      {[
+                        "Note",
+                        "Appel",
+                        "Message",
+                        "Rendez-vous",
+                        "Brouillon",
+                      ].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                    <textarea
+                      name="text"
+                      required
+                      placeholder="Ajouter une note…"
+                    />
+                    <button className="primary">Consigner</button>
+                  </form>
+                )}
+                {active.history.map((h, i) => (
+                  <p key={i}>
+                    <small>
+                      {h.date} · {h.type}
+                    </small>
+                    {h.text}
+                  </p>
+                ))}
+              </>
+            ) : modal === "csv" ? (
+              <>
+                <p>
+                  Colonnes attendues dans cet ordre : Nom, Email, Téléphone,
+                  Étiquette
+                </p>
+                <input
+                  type="file"
+                  accept=".csv"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const parsed = Papa.parse<string[]>(await file.text(), {
+                      skipEmptyLines: "greedy",
+                    });
+                    C([]);
+                    H("");
+                    if (
+                      parsed.errors.length ||
+                      parsed.data[0]?.join("|") !==
+                        "Nom|Email|Téléphone|Étiquette"
+                    )
+                      return H("Format CSV incorrect");
+                    C(parsed.data);
+                  }}
+                />
+                <p>
+                  {imported.length} sur {results.length} lignes
+                </p>
+                {!!upload?.count && (
+                  <p>
+                    {upload.count} contacts seront associés automatiquement par
+                    étiquette identique à une organisation unique.
+                  </p>
+                )}
+                <button
+                  className="primary"
+                  disabled={!imported.length || pending}
+                  onClick={() =>
+                    commit({ ...s, rows: upload!.linked }, () => {
+                      J(imported.length + " fiches importées");
+                      close();
+                    })
+                  }
+                >
+                  Confirmer
+                </button>
+                {results.map((x, i) => (
+                  <p key={i}>
+                    {i + 2} · {csv[i + 1][0]} · {x}
+                  </p>
+                ))}
+              </>
+            ) : (
+              <form onSubmit={submit}>
+                <label>
+                  Nom
+                  <input required name="name" defaultValue={edit?.name} />
+                </label>
+                {edit ? (
+                  <>
                     <label>
-                      Fiche liée
-                      <select name="link" defaultValue={edit.link || ""}>
-                        <option value="">Aucune</option>
-                        {s.rows
-                          .filter(
-                            (r) =>
-                              (!r.archived || r.id === edit.link) &&
-                              (r.kind === "Organisations" ||
-                                (editing! >= 2 && r.kind === "Contacts") ||
-                                (editing === 3 && r.kind === "Dossiers")),
-                          )
-                          .map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.name}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                  )}
-                  {editing! < 2 ? (
-                    <>
-                      <label>
-                        E-mail
-                        <input
-                          type="email"
-                          name="email"
-                          defaultValue={edit.email}
-                        />
-                      </label>
-                      <label>
-                        Téléphone
-                        <input name="phone" defaultValue={edit.phone} />
-                      </label>
-                      <label>
-                        <input
-                          type="checkbox"
-                          name="blocked"
-                          defaultChecked={edit.blocked}
-                        />{" "}
-                        Ne pas contacter
-                      </label>
-                    </>
-                  ) : (
-                    <>
-                      <label>
-                        Échéance
-                        <input type="date" name="due" defaultValue={edit.due} />
-                      </label>
-                      {editing === 3 && (
-                        <label>
-                          Heure du rendez-vous ({s.zone})
-                          <input
-                            type="time"
-                            name="time"
-                            defaultValue={edit.time}
-                          />
-                        </label>
+                      Responsable
+                      {team ? (
+                        <select
+                          disabled={!manage}
+                          name="owner"
+                          defaultValue={edit.owner}
+                        >
+                          {team.members
+                            .filter((m) => m.role !== "reader")
+                            .map((m) => (
+                              <option key={m.id}>{m.email}</option>
+                            ))}
+                        </select>
+                      ) : (
+                        <input name="owner" defaultValue={edit.owner} />
                       )}
-                    </>
-                  )}
-                  {editing === 2 && (
-                    <>
+                    </label>
+                    <label>
+                      Étiquette
+                      <input name="tag" defaultValue={edit.tag} />
+                    </label>
+                    {editing !== 1 && (
                       <label>
-                        Étape
-                        <select name="stage" defaultValue={edit.stage}>
-                          {options}
+                        Fiche liée
+                        <select name="link" defaultValue={edit.link || ""}>
+                          <option value="">Aucune</option>
+                          {s.rows
+                            .filter(
+                              (r) =>
+                                (!r.archived || r.id === edit.link) &&
+                                (r.kind === "Organisations" ||
+                                  (editing! >= 2 && r.kind === "Contacts") ||
+                                  (editing === 3 && r.kind === "Dossiers")),
+                            )
+                            .map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.name}
+                              </option>
+                            ))}
                         </select>
                       </label>
-                      <label>
-                        Date de signature (étape gagnée)
-                        <input
-                          type="date"
-                          name="wonOn"
-                          defaultValue={edit.wonOn}
-                          max={d}
-                        />
-                      </label>
-                      <label>
-                        Montant ({s.currency})
-                        <input
-                          type="number"
-                          step=".01"
-                          min="0"
-                          name="amount"
-                          defaultValue={edit.amount}
-                        />
-                      </label>
-                      <label>
-                        <input
-                          name="high"
-                          type="checkbox"
-                          defaultChecked={edit.high}
-                        />{" "}
-                        Priorité haute
-                      </label>
-                    </>
-                  )}
-                </>
-              ) : (
-                <label>
-                  Modèle
-                  <select name="model">
-                    {Object.keys(templates).map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <button className="primary" disabled={pending}>
-                Enregistrer
-              </button>
-            </form>
-          )}
+                    )}
+                    {editing! < 2 ? (
+                      <>
+                        <label>
+                          E-mail
+                          <input
+                            type="email"
+                            name="email"
+                            defaultValue={edit.email}
+                          />
+                        </label>
+                        <label>
+                          Téléphone
+                          <input name="phone" defaultValue={edit.phone} />
+                        </label>
+                        <label>
+                          <input
+                            type="checkbox"
+                            name="blocked"
+                            defaultChecked={edit.blocked}
+                          />{" "}
+                          Ne pas contacter
+                        </label>
+                      </>
+                    ) : (
+                      <>
+                        <label>
+                          Échéance
+                          <input
+                            type="date"
+                            name="due"
+                            defaultValue={edit.due}
+                          />
+                        </label>
+                        {editing === 3 && (
+                          <label>
+                            Heure du rendez-vous ({s.zone})
+                            <input
+                              type="time"
+                              name="time"
+                              defaultValue={edit.time}
+                            />
+                          </label>
+                        )}
+                      </>
+                    )}
+                    {editing === 2 && (
+                      <>
+                        <label>
+                          Étape
+                          <select name="stage" defaultValue={edit.stage}>
+                            {options}
+                          </select>
+                        </label>
+                        <label>
+                          Date de signature (étape gagnée)
+                          <input
+                            type="date"
+                            name="wonOn"
+                            defaultValue={edit.wonOn}
+                            max={d}
+                          />
+                        </label>
+                        <label>
+                          Montant ({s.currency})
+                          <input
+                            type="number"
+                            step=".01"
+                            min="0"
+                            name="amount"
+                            defaultValue={edit.amount}
+                          />
+                        </label>
+                        <label>
+                          <input
+                            name="high"
+                            type="checkbox"
+                            defaultChecked={edit.high}
+                          />{" "}
+                          Priorité haute
+                        </label>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <label>
+                    Modèle
+                    <select name="model">
+                      {Object.keys(templates).map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <button className="primary" disabled={pending}>
+                  Enregistrer
+                </button>
+              </form>
+            )}
+          </div>
         </dialog>
       )}
     </div>

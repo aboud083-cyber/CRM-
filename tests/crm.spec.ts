@@ -124,14 +124,16 @@ test("Assistant, brouillon et notifications persistantes", async ({ page }) => {
   await page.getByLabel("Question", { exact: true }).fill("Camille Laurent");
   await click("Demander");
   await page.getByRole("button", { name: /^Camille Laurent/ }).click();
-  await page.locator("summary").click();
+  await page.getByText("✦ Synthèse et prochaine action").click();
   await click("Préparer un brouillon");
   await page.getByLabel("Brouillon").fill("Essai interne Voltane");
   await click("Enregistrer sans envoyer");
   await page.reload();
   await click("Contacts");
   await page.getByRole("button", { name: /^Camille Laurent/ }).click();
-  await expect(page.getByText("Essai interne Voltane")).toBeVisible();
+  await expect(
+    page.locator("dialog p").filter({ hasText: "Essai interne Voltane" }),
+  ).toBeVisible();
   await click("Fermer");
   await click("Notifications");
   await click("Tout marquer comme lu");
@@ -162,17 +164,39 @@ test("Identité graphique propre à chaque espace", async ({ page }) => {
     page.getByRole("button", { name, exact: true }).click();
   await click("Paramètres");
   await page.getByLabel("Couleur d’accent").selectOption("mint");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "logo.png",
-      mimeType: "image/png",
-      buffer: await page.locator("aside h2").screenshot(),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: await page.locator("aside h2").screenshot(),
+  });
   await expect(page.locator("fieldset img")).toBeVisible();
   await click("Enregistrer");
   await page.reload();
   await expect(page.locator("[data-accent=mint] aside img")).toBeVisible();
   await page.getByLabel("Espace", { exact: true }).selectOption("1");
   await expect(page.locator("aside img")).toHaveCount(0);
+});
+test("PDF et messagerie", async ({ page }, info) => {
+  await page.goto("/");
+  const open = () =>
+    page.getByText("Refonte du site web", { exact: true }).first().click();
+  await open();
+  await page.getByText("Devis et facture PDF").click();
+  await page.getByLabel("Référence").fill("DEV-001");
+  await page.getByLabel("Validité").fill("2030-12-31");
+  const file = page.waitForEvent("download", { timeout: 8000 });
+  await page.getByText("Télécharger le PDF").click();
+  const pdf = await file;
+  await pdf.saveAs(info.outputPath("devis.pdf"));
+  expect(pdf.suggestedFilename()).toContain("DEV-001");
+  await page.keyboard.press("Escape");
+  await open();
+  await page.getByText("Écrire un e-mail").click();
+  await page
+    .getByLabel("Message à préparer")
+    .fill("Notre prochain rendez-vous");
+  await page.getByText("Garder le brouillon").click();
+  await page.reload();
+  await page.getByRole("button", { name: "Messagerie" }).click();
+  await expect(page.getByText("Notre prochain rendez-vous")).toBeVisible();
 });

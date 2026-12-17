@@ -132,7 +132,7 @@ export function Analytics({
   show: (r: Row) => void;
 }) {
   const [m, set] = useState(day.slice(0, 7));
-  const { bars, total, unknown, value, target } = sales(s, m);
+  const { performance, bars, total, unknown, value, target } = sales(s, m);
   const money = (n: number) =>
     n.toLocaleString("fr-FR", { style: "currency", currency: s.currency });
   const months = Array.from({ length: 6 }, (_, i) => monthAt(m, i - 5));
@@ -183,6 +183,25 @@ export function Analytics({
           Somme des dossiers actuellement gagnés par date de signature, hors
           archives et montants absents.
         </small>
+      </section>
+      <section>
+        <h2>Résultats par responsable</h2>
+        <p>Clôtures du mois hors archives et dossiers sans date de clôture.</p>
+        {!performance.length && <small>Aucune clôture datée ce mois-ci.</small>}
+        {performance.map((a) => (
+          <div className="line" key={a.owner}>
+            <div className="grow">
+              <strong>
+                {a.owner || "Non attribué"} · {a.rate} % de réussite
+              </strong>
+              <small>
+                {a.count} gagnés · {a.lost} perdus · Vente moyenne{" "}
+                {a.average === null ? "—" : money(a.average)} · Délai moyen de
+                signature {a.cycle === null ? "—" : a.cycle + " j"}
+              </small>
+            </div>
+          </div>
+        ))}
       </section>
       <div className="dashboard charts">
         <section>

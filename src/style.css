@@ -1482,3 +1482,7 @@ body.day [data-accent]:not([data-accent="gold"]) .primary {
     padding: 14px;
   }
 }
+.duo {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px}
+.duo label,.duo input {min-width:0}
+.brief form {margin-top:16px}
+.grow {overflow-wrap:anywhere}

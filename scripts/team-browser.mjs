@@ -44,6 +44,10 @@ export async function testBrowser(pg, uid) {
         });
       }
       if (url.hostname !== "team.example.com") return r.abort();
+      if (path === "/auth/v1/recover" || path === "/auth/v1/logout")
+        return r.fulfill({ json: {} });
+      if (path === "/auth/v1/user")
+        return r.fulfill({ json: { id: uid(n), email: n + "@example.com" } });
       if (path === "/auth/v1/token")
         return r.fulfill({
           json: {
@@ -76,6 +80,19 @@ export async function testBrowser(pg, uid) {
       return r.abort();
     });
     await p.goto("http://localhost/");
+    if (n === 1) {
+      await click(p, "Mot de passe oublié ?");
+      await p.locator("[name=email]").fill("1@example.com");
+      await click(p, "Envoyer le lien");
+      await p.getByText(/Si ce compte existe/).waitFor();
+      await p.goto(
+        "http://localhost/?test=1#access_token=test&refresh_token=test&expires_in=3600&token_type=bearer&type=recovery",
+      );
+      await p.locator("[name=confirm]").fill("test-only");
+      await p.locator("[name=password]").fill("test-only");
+      await click(p, "Enregistrer");
+      await click(p, "Déconnexion");
+    }
     await p.locator("[name=email]").fill(n + "@example.com");
     await p.locator("[name=password]").fill("test-only");
     await click(p, "Connexion");
