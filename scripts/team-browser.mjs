@@ -1,0 +1,131 @@
+import { chromium } from "@playwright/test";
+import { build } from "vite";
+import assert from "node:assert/strict";
+export async function testBrowser(pg, uid) {
+  const result = await build({
+    logLevel: "error",
+    define: {
+      "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(
+        "https://team.example.com",
+      ),
+      "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY":
+        JSON.stringify("local-test"),
+    },
+    build: { write: false },
+  });
+  const files = new Map(
+    (result[0] ?? result).output.map((f) => [
+      "/" + f.fileName,
+      f.code || f.source,
+    ]),
+  );
+  const b = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  const click = (p, name) =>
+    p.getByRole("button", { name, exact: true }).click();
+  async function login(n) {
+    const p = await b.newPage();
+    p.setDefaultTimeout(5000);
+    p.on("pageerror", (e) => console.error(e.message));
+    await p.route("**/*", async (r) => {
+      const url = new URL(r.request().url()),
+        path = url.pathname;
+      if (url.hostname === "localhost") {
+        const body = files.get(path === "/" ? "/index.html" : path);
+        if (!body) return r.abort();
+        return r.fulfill({
+          body,
+          contentType: path.endsWith("js")
+            ? "application/javascript"
+            : path.endsWith("css")
+              ? "text/css"
+              : "text/html",
+        });
+      }
+      if (url.hostname !== "team.example.com") return r.abort();
+      if (path === "/auth/v1/token")
+        return r.fulfill({
+          json: {
+            access_token: "test",
+            refresh_token: "test",
+            expires_in: 3600,
+            token_type: "bearer",
+            user: { id: uid(n), email: n + "@example.com" },
+          },
+        });
+      if (path === "/rest/v1/private_crm") return r.fulfill({ json: [] });
+      if (path === "/rest/v1/rpc/voltane_team") {
+        const { op, args } = r.request().postDataJSON();
+        try {
+          const json = await pg.transaction(async (tx) => {
+            await tx.exec("set local test.uid='" + uid(n) + "'");
+            return (
+              await tx.query("select public.voltane_team($1,$2) result", [
+                op,
+                JSON.stringify(args),
+              ])
+            ).rows[0].result;
+          });
+          return r.fulfill({ json });
+        } catch (e) {
+          console.error(e.message);
+          return r.fulfill({ status: 400, json: { message: e.message } });
+        }
+      }
+      return r.abort();
+    });
+    await p.goto("http://localhost/");
+    await p.locator("[name=email]").fill(n + "@example.com");
+    await p.locator("[name=password]").fill("test-only");
+    await click(p, "Connexion");
+    await click(p, "Équipes");
+    return p;
+  }
+  try {
+    const admin = await login(1);
+    await admin.getByLabel("Nom de l’entreprise").fill("Voltane Studio");
+    await click(admin, "Créer une équipe");
+    await admin.getByLabel("Adresse du destinataire").fill("5@example.com");
+    await click(admin, "Inviter");
+    await admin
+      .getByRole("button", { name: "Annuler", exact: true })
+      .waitFor()
+      .catch(async (e) => {
+        console.log(await admin.locator("body").innerText());
+        throw e;
+      });
+    const reader = await login(5);
+    await click(reader, "Accepter");
+    await reader.getByText("Mon accès").waitFor();
+    await click(admin, "Actualiser les équipes");
+    await admin.getByRole("button", { name: "Retirer", exact: true }).waitFor();
+    if (process.env.VOLTANE_CAPTURE)
+      await admin.screenshot({
+        path: process.env.VOLTANE_CAPTURE,
+        fullPage: true,
+        animations: "disabled",
+      });
+    await click(admin, "Contacts");
+    await click(admin, "Ajouter un contact");
+    await admin.getByLabel("Nom", { exact: true }).fill("Partagé");
+    await click(admin, "Enregistrer");
+    await admin.getByText("Partagé", { exact: true }).waitFor();
+    await click(reader, "Actualiser les équipes");
+    await reader.waitForFunction(
+      () =>
+        !document.querySelector('[aria-label="Actualiser les équipes"]')
+          .disabled,
+    );
+    await click(reader, "Contacts");
+    await reader.getByText("Partagé", { exact: true }).waitFor();
+    assert.equal(await reader.getByText("Ajouter un contact").count(), 0);
+    await click(reader, "Équipes");
+    await click(reader, "Retour à mes espaces privés");
+    await click(reader, "Contacts");
+    assert.equal(await reader.getByText("Partagé", { exact: true }).count(), 0);
+    console.log("Deux sessions et séparation privé/partagé vérifiées");
+  } finally {
+    await b.close();
+  }
+}

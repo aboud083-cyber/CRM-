@@ -1,3 +1,13 @@
+import {
+  TeamPage,
+  Branding,
+  displayTeam,
+  encodeTeam,
+  roles,
+  type Team,
+  type Request,
+} from "./Team";
+import { UsersRound } from "lucide-react";
 import { Sparkles, Bell } from "lucide-react";
 import { Pilot, Brief, Inbox } from "./Pilot";
 import { automate, notices, restricted } from "./lib/pilot";
@@ -49,6 +59,7 @@ const pages = [
   "Performance",
   "Assistant",
   "Notifications",
+  "Équipes",
 ];
 const icons = [
   LayoutDashboard,
@@ -61,6 +72,7 @@ const icons = [
   ChartNoAxesColumn,
   Sparkles,
   Bell,
+  UsersRound,
 ];
 const date = (d: string, full = false) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
@@ -74,9 +86,13 @@ const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 export default function App({
   spaces,
+  request,
+  user,
   save,
   logout,
 }: {
+  request?: Request;
+  user?: string;
   spaces: Space[];
   save: (v: Space[]) => Promise<void>;
   logout?: () => void;
@@ -97,13 +113,56 @@ export default function App({
     [csv, C] = useState<string[][]>([]),
     [report, J] = useState(""),
     [tick, T] = useState(0);
-  const s = spaces[index],
+  const [team, setTeam] = useState<Team>();
+  const [seenTeam, mark] = useState<string[]>([]);
+  const role = team?.role ?? "admin",
+    admin = role === "admin",
+    write = role !== "reader",
+    manage = admin || role === "manager";
+  const self = team?.members.find((m) => m.id === user)?.email ?? "Moi";
+  const s = team ? displayTeam(team) : spaces[index],
     d = today(s.zone),
     { rows, tasks, open, overdue, due, missing, ranked } = summary(s, d);
   useEffect(() => {
     const timer = setInterval(() => T(tick + 1), 60000);
     return () => clearInterval(timer);
   }, [tick]);
+  useEffect(() => {
+    if (!team || !request) return;
+    let valid = true;
+    const check = async () => {
+      try {
+        const list = (await request("list", {})) as {
+          teams: { id: string; role: string; rev: number }[];
+        };
+        if (
+          valid &&
+          !list.teams.some((t) => t.id === team.id && t.role === team.role)
+        ) {
+          setTeam(undefined);
+          mark([]);
+          go(10);
+          H("Accès modifié. Rouvrez l’équipe.");
+        } else if (
+          valid &&
+          list.teams.find((t) => t.id === team.id)?.rev !== team.rev
+        ) {
+          H(
+            "Une nouvelle version est disponible. Ouvre Équipes puis Actualiser les équipes.",
+          );
+        }
+      } catch {
+        if (valid) H("Vérification de l’accès impossible. Actualisez la page.");
+      }
+    };
+    const timer = setInterval(check, 60000);
+    window.addEventListener("focus", check);
+    return () => {
+      valid = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [team, request]);
   const lookup = new Map(s.rows.map((r) => [r.id, r]));
   const by = (key?: string) => (key ? lookup.get(key) : undefined);
   const active = by(detail);
@@ -128,12 +187,13 @@ export default function App({
     J("");
   }
   function add(k: Kind, link?: string, appointment?: string) {
+    if (!write) return;
     close();
     E({
       id: id(),
       kind: k,
       name: "",
-      owner: "Moi",
+      owner: self,
       created: d,
       link,
       history: [],
@@ -143,16 +203,24 @@ export default function App({
     });
   }
   async function commit(next: Space, after = close, newSpace = false) {
-    if (pending) return;
-    next = automate(next, today(next.zone));
+    if (pending || !write) return;
+    if (manage) next = automate(next, today(next.zone));
     W(true);
     H("");
     try {
-      await save(
-        newSpace
-          ? [...spaces, next]
-          : spaces.map((v, i) => (i === index ? next : v)),
-      );
+      if (team && request) {
+        const result = (await request("save", {
+          team: team.id,
+          rev: team.rev,
+          doc: encodeTeam(team, next),
+        })) as Team;
+        setTeam(result);
+      } else
+        await save(
+          newSpace
+            ? [...spaces, next]
+            : spaces.map((v, i) => (i === index ? next : v)),
+        );
       after();
     } catch (e) {
       H(String(e));
@@ -211,7 +279,7 @@ export default function App({
       const r = {
         ...edit,
         name: v("name"),
-        owner: v("owner") || "Moi",
+        owner: team && !manage ? self : v("owner") || self,
         tag: v("tag"),
         email: v("email"),
         phone: v("phone"),
@@ -235,6 +303,7 @@ export default function App({
         ...s,
         stages,
         name: v("name"),
+        brand: { accent: v("accent"), logo: v("logo") },
         zone: v("zone"),
         currency: v("currency"),
         rule: v("rule"),
@@ -275,7 +344,7 @@ export default function App({
       <div
         key={r.id}
         className="line"
-        draggable={page === 3 && board && !pending && !r.archived}
+        draggable={write && page === 3 && board && !pending && !r.archived}
         onPointerDown={() => {
           pressedCard.current = r.id;
         }}
@@ -289,7 +358,7 @@ export default function App({
       >
         {task ? (
           <button
-            disabled={pending}
+            disabled={!write || pending}
             aria-label={(r.done ? "Rouvrir " : "Terminer ") + r.name}
             className="box"
             onClick={() =>
@@ -321,7 +390,7 @@ export default function App({
           <select
             aria-label="Étape"
             value={r.stage}
-            disabled={pending}
+            disabled={!write || pending}
             onChange={(e) =>
               update({ ...r, stage: +e.target.value }, "Étape modifiée")
             }
@@ -350,7 +419,7 @@ export default function App({
     </option>
   ));
   const empty = <p>Aucun élément à afficher.</p>;
-  const directory = page === 1 || page === 2;
+  const directory = manage && (page === 1 || page === 2);
   function exportCSV() {
     const csv = Papa.unparse(
       [
@@ -391,7 +460,7 @@ export default function App({
         tag,
         kind,
         created: d,
-        owner: "Moi",
+        owner: self,
         history: [],
       });
       return "À importer";
@@ -432,7 +501,7 @@ export default function App({
       ).includes(norm(query)),
     )
     .slice(0, 8);
-  const matches = page === 1 ? matchOrganizations(s.rows, d) : null;
+  const matches = manage && page === 1 ? matchOrganizations(s.rows, d) : null;
   const upload =
     modal === "csv" ? matchOrganizations([...imported, ...s.rows], d) : null;
   const popup = !!(edit || active || modal);
@@ -441,10 +510,17 @@ export default function App({
     minute: "2-digit",
     timeZone: s.zone,
   });
-  const alerts = notices(s, d, clock);
+  const alerts = notices(team ? { ...s, seenAlerts: seenTeam } : s, d, clock);
   const unread = alerts.filter((a) => !a.read).length;
   useEffect(() => {
-    if (!pending && !popup && !error && s.overdueRule) {
+    if (
+      !pending &&
+      !popup &&
+      !error &&
+      manage &&
+      page !== 10 &&
+      s.overdueRule
+    ) {
       const next = automate(s, d);
       if (next !== s) void commit(next, () => {});
     }
@@ -457,52 +533,72 @@ export default function App({
     }
   }, [popup]);
   return (
-    <>
+    <div data-accent={s.brand?.accent} data-role={role}>
       <aside className={menu ? "shown" : ""}>
         <h2>
           <Orbit /> Voltane
         </h2>
-        <label className="switch">
-          <Building2 />
-          <select
-            disabled={pending}
-            aria-label="Espace"
-            value={index}
-            onChange={(e) => {
-              if (e.target.value === "new") {
-                A("space");
-                B(false);
-              } else {
-                I(+e.target.value);
-                go(0);
-              }
-            }}
-          >
-            {spaces.map((x, i) => (
-              <option key={i} value={i}>
-                {x.name}
-              </option>
-            ))}
-            <option value="new">+ Nouvel espace</option>
-          </select>
-          <ChevronDown size={16} />
-        </label>
+        {s.brand?.logo?.startsWith("data:image/png;base64,") && (
+          <img
+            className="company"
+            alt="Logo de l’entreprise"
+            src={s.brand.logo}
+          />
+        )}
+        {team ? (
+          <button className="switch" onClick={() => go(10)}>
+            <UsersRound />
+            <span className="grow">
+              {s.name}
+              <small>{roles[role]}</small>
+            </span>
+            <ChevronDown />
+          </button>
+        ) : (
+          <label className="switch">
+            <Building2 />
+            <select
+              disabled={pending}
+              aria-label="Espace"
+              value={index}
+              onChange={(e) => {
+                if (e.target.value === "new") {
+                  A("space");
+                  B(false);
+                } else {
+                  I(+e.target.value);
+                  go(0);
+                }
+              }}
+            >
+              {spaces.map((x, i) => (
+                <option key={i} value={i}>
+                  {x.name}
+                </option>
+              ))}
+              <option value="new">+ Nouvel espace</option>
+            </select>
+            <ChevronDown size={16} />
+          </label>
+        )}
         <nav>
-          {[0, 1, 2, 3, 4, 6, 7, 8, 5].map((i) => {
-            const p = pages[i];
-            const Icon = icons[i];
-            return (
-              <button
-                key={p}
-                className={page === i ? "current" : ""}
-                onClick={() => go(i)}
-              >
-                <Icon />
-                {p}
-                {i === 4 && <b>{tasks.length}</b>}
-              </button>
-            );
-          })}
+          {[0, 1, 2, 3, 4, 6, 7, 8, 10, 5]
+            .filter((i) => (i !== 5 || admin) && (i !== 8 || write))
+            .map((i) => {
+              const p = pages[i];
+              const Icon = icons[i];
+              return (
+                <button
+                  key={p}
+                  className={page === i ? "current" : ""}
+                  onClick={() => go(i)}
+                >
+                  <Icon />
+                  {p}
+                  {i === 4 && <b>{tasks.length}</b>}
+                </button>
+              );
+            })}
         </nav>
         <footer>
           {logout ? (
@@ -549,7 +645,7 @@ export default function App({
           >
             {light ? <Moon /> : <Sun />}
           </button>
-          {page < 5 && (
+          {write && page < 5 && (
             <button className="primary" onClick={() => add(kind || "Contacts")}>
               <Plus />
               Ajouter {page === 2 || page === 4 ? "une" : "un"}{" "}
@@ -585,7 +681,7 @@ export default function App({
                     <ArrowRight />
                   </button>
                 ) : (
-                  <button onClick={() => add("Tâches")}>
+                  <button disabled={!write} onClick={() => add("Tâches")}>
                     <Plus />
                     Planifier la suite
                   </button>
@@ -638,7 +734,11 @@ export default function App({
                   ) : null,
                 )}
                 {!due.length && !overdue.length && empty}
-                <button className="link" onClick={() => add("Tâches")}>
+                <button
+                  disabled={!write}
+                  className="link"
+                  onClick={() => add("Tâches")}
+                >
                   <Plus />
                   Ajouter une tâche
                 </button>
@@ -688,6 +788,19 @@ export default function App({
               </section>
             </div>
           </>
+        ) : page === 10 ? (
+          <TeamPage
+            key={team?.id || "private"}
+            team={team}
+            request={request}
+            s={s}
+            user={user}
+            change={(next) => {
+              setTeam(next);
+              mark([]);
+              go(10);
+            }}
+          />
         ) : page === 8 ? (
           <Pilot s={s} day={d} key={index} show={show} />
         ) : page === 9 ? (
@@ -695,7 +808,9 @@ export default function App({
             alerts={alerts}
             pending={pending}
             show={show}
-            mark={(seenAlerts) => commit({ ...s, seenAlerts }, () => {})}
+            mark={(seenAlerts) =>
+              team ? mark(seenAlerts) : commit({ ...s, seenAlerts }, () => {})
+            }
           />
         ) : page === 6 ? (
           <Calendar
@@ -722,6 +837,7 @@ export default function App({
                 Nom
                 <input name="name" defaultValue={s.name} required />
               </label>
+              <Branding s={s} />
               <label>
                 Fuseau horaire
                 <select name="zone" defaultValue={s.zone}>
@@ -785,9 +901,11 @@ export default function App({
               <button className="primary" disabled={pending}>
                 Enregistrer
               </button>
-              <button type="button" onClick={() => A("space")}>
-                Nouvel espace
-              </button>
+              {!team && (
+                <button type="button" onClick={() => A("space")}>
+                  Nouvel espace
+                </button>
+              )}
             </form>
           </section>
         ) : (
@@ -985,50 +1103,52 @@ export default function App({
                 ?.reasons.map((x) => (
                   <p key={x}>{x}</p>
                 ))}
-              <div className="toolbar">
-                <button
-                  onClick={() => {
-                    close();
-                    E(active);
-                  }}
-                >
-                  Modifier
-                </button>
-                {active.kind === "Tâches" && !active.done && (
+              {write && (
+                <div className="toolbar">
                   <button
-                    className="primary"
-                    disabled={pending}
+                    onClick={() => {
+                      close();
+                      E(active);
+                    }}
+                  >
+                    Modifier
+                  </button>
+                  {active.kind === "Tâches" && !active.done && (
+                    <button
+                      className="primary"
+                      disabled={pending}
+                      onClick={() =>
+                        update({ ...active, done: true }, "Terminée")
+                      }
+                    >
+                      <Check />
+                      Terminer
+                    </button>
+                  )}
+                  {active.kind !== "Tâches" && (
+                    <button onClick={() => add("Tâches", active.id)}>
+                      + Tâche
+                    </button>
+                  )}
+                  {["Contacts", "Organisations"].includes(active.kind) && (
+                    <button onClick={() => add("Dossiers", active.id)}>
+                      + Dossier
+                    </button>
+                  )}
+                  <button
                     onClick={() =>
-                      update({ ...active, done: true }, "Terminée")
+                      update(
+                        { ...active, archived: !active.archived },
+                        "Archivage",
+                      )
                     }
                   >
-                    <Check />
-                    Terminer
+                    {active.archived ? "Restaurer" : "Archiver"}
                   </button>
-                )}
-                {active.kind !== "Tâches" && (
-                  <button onClick={() => add("Tâches", active.id)}>
-                    + Tâche
-                  </button>
-                )}
-                {["Contacts", "Organisations"].includes(active.kind) && (
-                  <button onClick={() => add("Dossiers", active.id)}>
-                    + Dossier
-                  </button>
-                )}
-                <button
-                  onClick={() =>
-                    update(
-                      { ...active, archived: !active.archived },
-                      "Archivage",
-                    )
-                  }
-                >
-                  {active.archived ? "Restaurer" : "Archiver"}
-                </button>
-              </div>
+                </div>
+              )}
               {rows.filter((r) => r.link === active.id).map(line)}
-              {!active.archived && active.kind !== "Tâches" && (
+              {write && !active.archived && active.kind !== "Tâches" && (
                 <Brief
                   key={"brief-" + active.id}
                   tasks={tasks.filter((t) => t.link === active.id)}
@@ -1053,33 +1173,39 @@ export default function App({
                 />
               )}
               <h3>Historique</h3>
-              <form
-                key={active.id}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = new FormData(e.currentTarget);
-                  if (String(f.get("text")).trim())
-                    update(
-                      active,
-                      String(f.get("text")),
-                      String(f.get("type")),
-                    );
-                }}
-              >
-                <select name="type">
-                  {["Note", "Appel", "Message", "Rendez-vous", "Brouillon"].map(
-                    (x) => (
+              {write && (
+                <form
+                  key={active.id}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
+                    if (String(f.get("text")).trim())
+                      update(
+                        active,
+                        String(f.get("text")),
+                        String(f.get("type")),
+                      );
+                  }}
+                >
+                  <select name="type">
+                    {[
+                      "Note",
+                      "Appel",
+                      "Message",
+                      "Rendez-vous",
+                      "Brouillon",
+                    ].map((x) => (
                       <option key={x}>{x}</option>
-                    ),
-                  )}
-                </select>
-                <textarea
-                  name="text"
-                  required
-                  placeholder="Ajouter une note…"
-                />
-                <button className="primary">Consigner</button>
-              </form>
+                    ))}
+                  </select>
+                  <textarea
+                    name="text"
+                    required
+                    placeholder="Ajouter une note…"
+                  />
+                  <button className="primary">Consigner</button>
+                </form>
+              )}
               {active.history.map((h, i) => (
                 <p key={i}>
                   <small>
@@ -1152,7 +1278,21 @@ export default function App({
                 <>
                   <label>
                     Responsable
-                    <input name="owner" defaultValue={edit.owner} />
+                    {team ? (
+                      <select
+                        disabled={!manage}
+                        name="owner"
+                        defaultValue={edit.owner}
+                      >
+                        {team.members
+                          .filter((m) => m.role !== "reader")
+                          .map((m) => (
+                            <option key={m.id}>{m.email}</option>
+                          ))}
+                      </select>
+                    ) : (
+                      <input name="owner" defaultValue={edit.owner} />
+                    )}
                   </label>
                   <label>
                     Étiquette
@@ -1275,6 +1415,6 @@ export default function App({
           )}
         </dialog>
       )}
-    </>
+    </div>
   );
 }

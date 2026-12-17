@@ -9,7 +9,9 @@
     "test": "vitest run src",
     "e2e": "playwright test tests",
     "lint": "eslint src",
-    "test:e2e": "playwright test tests"
+    "test:e2e": "playwright test tests",
+    "test:teams": "node scripts/team-test.mjs",
+    "test:teams:browser": "node scripts/team-test.mjs --browser"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
@@ -19,6 +21,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@types/papaparse": "^5.5.3",
     "@types/react": "^19.3.4",

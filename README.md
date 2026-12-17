@@ -16,7 +16,7 @@ Dans Aujourd’hui, ouvrir une tâche ou ajouter un contact. Depuis la fiche, cr
 
 Appliquer supabase/migrations/001_private.sql à un projet Supabase de test avec Auth par courriel. Définir les deux variables publiques de .env.example dans .env.local avant démarrage ou compilation. Ne jamais exposer de clé privilégiée. Sans configuration valide, la compilation standard affiche une erreur de configuration au lancement.
 
-Chaque compte possède un document JSON privé avec contrôle de révision. Les espaces de ce compte sont filtrés dans le navigateur. Les responsables sont des libellés. Le partage, les rôles, la récupération de compte, les champs personnalisés, les parcours multiples par espace, l’IA générative, l’audit complet et la conservation réglementaire restent à développer. Valider Supabase, les politiques d’accès et la charge avant toute mise en production.
+Chaque compte possède un document JSON privé avec contrôle de révision. Les espaces de ce compte sont filtrés dans le navigateur. Dans ces espaces privés les responsables restent des libellés. La récupération de compte, les champs personnalisés, les parcours multiples par espace, l’IA générative, l’audit complet et la conservation réglementaire restent à développer. Valider Supabase, les politiques d’accès et la charge avant toute mise en production.
 
 ## Suivi commercial
 
@@ -31,3 +31,19 @@ Chaque compte possède un document JSON privé avec contrôle de révision. Les 
 - **Synthèse et prochaine action** sur les contacts, organisations et dossiers reprend jusqu’à dix entrées datées. Les suggestions utilisent des modèles locaux. La validation enregistre un brouillon dans l’historique ou ouvre une tâche à compléter. Aucun courriel ne part.
 - **Notifications** dans l’application regroupe les tâches ouvertes et les dossiers ouverts jusqu’à demain inclus. Les heures de rendez-vous utilisent le fuseau de l’espace. L’état lu est enregistré par échéance et change quand elle passe en retard.
 - **Paramètres** permet d’activer les relances des dossiers ouverts en retard, y compris les anciens. Le contrôle a lieu lors des sauvegardes et à l’ouverture de l’espace, puis chaque minute en dehors des fenêtres de saisie. L’application fermée, le traitement attend la prochaine ouverture. Une tâche déjà créée pour la même date et le même dossier ne sera pas recréée, même si elle est terminée ou archivée. Vérifier les oppositions avant de contacter une personne.
+
+## Voltane V4 · équipes
+
+Sur un projet qui exécute déjà la V3, appliquer uniquement [002_teams.sql](supabase/migrations/002_teams.sql) dans Supabase SQL Editor. Sur une installation neuve, appliquer d’abord 001_private.sql. Garder la confirmation d’adresse activée dans Supabase Auth et configurer Site URL avec le domaine de production. Les comptes ont besoin d’une adresse confirmée. Aucune clé serveur dans Vite.
+
+1. Ouvrir **Équipes**, saisir le nom et créer une équipe vide ou cocher la copie de l’espace privé actif. La copie inclut les historiques et les archives et réattribue toutes les fiches au créateur. Elle reste indépendante de l’original.
+2. Choisir le rôle et inviter par adresse. Informer le destinataire séparément. Après connexion il accepte dans **Équipes**. L’invitation interne expire après sept jours. La renouveler remplace la précédente.
+3. Dans **Paramètres**, choisir une couleur et un logo puis enregistrer. L’image est redimensionnée dans le navigateur.
+4. Retourner dans **Équipes** pour actualiser les données de l’équipe, gérer les membres ou retrouver les espaces privés. Après rechargement du navigateur, sélectionner de nouveau l’équipe. Le serveur vérifie les droits à chaque opération. Les modifications concurrentes sont rejetées. Les notifications lues en équipe sont propres à la session.
+
+Les administrateurs gèrent toute l’équipe sauf leur propre rôle. Les responsables gèrent les fiches et les affectations. Les collaborateurs reçoivent uniquement leurs propres fiches et ne peuvent pas se réaffecter un dossier. Pour leur attribuer un dossier lié, leur attribuer d’abord les fiches parentes. Les lecteurs peuvent consulter toutes les fiches. Le retrait d’un membre ou son passage en lecture seule transfère ses fiches à l’administrateur qui effectue le changement. Les restrictions d’import et d’export concernent les commandes CSV de l’interface. Tout utilisateur peut copier les données qu’il a le droit de lire.
+
+Les espaces partagés utilisent des documents JSON versionnés et une fonction PostgreSQL contrôlée. Tester sur une équipe fictive avant usage réel. Les données privées restent disponibles sans la migration. Les équipes ne sont pas disponibles en démo hors ligne.
+
+- `npm run test:teams` vérifie la migration deux fois et les permissions PostgreSQL sur PGlite avec cinq identités simulées.
+- `npm run test:teams:browser` ajoute deux sessions Chromium avec Auth et transport Supabase simulés et les vraies requêtes SQL locales. Définir CHROMIUM_PATH si nécessaire.

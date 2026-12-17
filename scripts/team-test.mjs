@@ -1,0 +1,105 @@
+import { PGlite } from "@electric-sql/pglite";
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const pg = new PGlite();
+const uid = (n) => "00000000-0000-4000-8000-00000000000" + n;
+await pg.exec(`create role anon;create role authenticated;create schema auth;
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+create function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;
+insert into auth.users values ${[1, 2, 3, 4, 5].map((i) => "('" + uid(i) + "','" + i + "@example.com',now())").join(",")};`);
+const sql = fs.readFileSync("supabase/migrations/002_teams.sql", "utf8");
+await pg.exec(sql);
+await pg.exec(sql);
+await pg.exec("set role authenticated");
+let team;
+async function call(n, op, args = {}) {
+  await pg.exec("set test.uid='" + uid(n) + "'");
+  return (
+    await pg.query("select public.voltane_team($1,$2) result", [
+      op,
+      JSON.stringify({ team, ...args }),
+    ])
+  ).rows[0].result;
+}
+const doc = {
+  name: "Atelier",
+  zone: "Europe/Paris",
+  currency: "EUR",
+  weights: [40, 25, 20, 15],
+  stages: ["Ouvert", "Gagné", "Perdu"],
+  rows: [
+    { kind: "Contacts", history: [], name: "A", id: "a" },
+    { kind: "Contacts", history: [], name: "B", id: "b" },
+  ],
+};
+team = (await call(1, "create", { doc })).id;
+await assert.rejects(call(2, "load"), /refusé/);
+await assert.rejects(pg.query("select * from voltane.teams"), /permission/);
+for (const [n, role] of [
+  [2, "agent"],
+  [3, "reader"],
+  [4, "manager"],
+]) {
+  await call(1, "invite", { email: n + "@example.com", role });
+  const { id } = (await call(n, "list")).invites[0];
+  await assert.rejects(call(5, "accept", { id }), /invalide/);
+  await call(n, "accept", { id });
+  await assert.rejects(call(n, "accept", { id }), /invalide/);
+}
+const s = await call(1, "load");
+await assert.rejects(call(1, "remove", { id: uid(1) }), /propre/);
+await assert.rejects(call(3, "save", s), /Lecture/);
+await assert.rejects(
+  call(4, "invite", { email: "5@example.com", role: "reader" }),
+  /Administration/,
+);
+await assert.rejects(
+  call(4, "save", { rev: s.rev, doc: { ...s.doc, name: "autre" } }),
+  /Configuration/,
+);
+s.doc.rows[0].owner = uid(2);
+await call(4, "save", s);
+await assert.rejects(call(1, "save", s), /concurrente/);
+const part = await call(2, "load");
+assert.equal(part.doc.rows.length, 1);
+await assert.rejects(
+  call(2, "save", {
+    rev: part.rev,
+    doc: {
+      ...part.doc,
+      rows: [
+        ...part.doc.rows,
+        {
+          kind: "Dossiers",
+          history: [],
+          name: "D",
+          owner: uid(2),
+          id: "d",
+          link: "b",
+        },
+      ],
+    },
+  }),
+  /incompatible/,
+);
+part.doc.rows[0].name = "A2";
+await call(2, "save", part);
+assert.deepEqual((await call(1, "load")).doc.rows.map((x) => x.name).sort(), [
+  "A2",
+  "B",
+]);
+await call(1, "role", { id: uid(2), role: "reader" });
+await assert.rejects(call(2, "save", part), /Lecture/);
+await call(1, "remove", { id: uid(2) });
+await assert.rejects(call(2, "load"), /refusé/);
+await call(1, "invite", { email: "5@example.com", role: "reader" });
+const { id } = (await call(5, "list")).invites[0];
+await pg.exec(
+  "reset role;update voltane.invites set expires=now()-interval '1 day'; set role authenticated",
+);
+await assert.rejects(call(5, "accept", { id }), /invalide/);
+assert.equal((await call(5, "list")).teams.length, 0);
+if (process.argv.includes("--browser"))
+  await (await import("./team-browser.mjs")).testBrowser(pg, uid);
+await pg.close();
+console.log("Tests PostgreSQL V4 réussis");

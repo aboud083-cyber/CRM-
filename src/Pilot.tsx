@@ -22,7 +22,7 @@ export function Pilot({ s, day, show }: Props) {
       <section>
         <div className="bar">
           <h2>
-            <Sparkles /> Voltane V3
+            <Sparkles /> Voltane V4
           </h2>
           <em>Assistant local</em>
         </div>

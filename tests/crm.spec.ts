@@ -156,3 +156,23 @@ test("Activation des relances et rechargement", async ({ page }) => {
     page.getByText("Relance · Devis test", { exact: true }),
   ).toHaveCount(1);
 });
+test("Identité graphique propre à chaque espace", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Paramètres");
+  await page.getByLabel("Couleur d’accent").selectOption("mint");
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "logo.png",
+      mimeType: "image/png",
+      buffer: await page.locator("aside h2").screenshot(),
+    });
+  await expect(page.locator("fieldset img")).toBeVisible();
+  await click("Enregistrer");
+  await page.reload();
+  await expect(page.locator("[data-accent=mint] aside img")).toBeVisible();
+  await page.getByLabel("Espace", { exact: true }).selectOption("1");
+  await expect(page.locator("aside img")).toHaveCount(0);
+});

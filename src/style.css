@@ -1351,3 +1351,134 @@ progress {
     overflow-wrap: anywhere;
   }
 }
+.teams section {
+  margin-bottom: 18px;
+}
+.teams .dashboard {
+  margin-bottom: 0;
+}
+.teams section + section {
+  margin-top: 0;
+}
+.teams .line {
+  flex-wrap: wrap;
+}
+.teams .line .grow {
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.teams .line select {
+  max-width: 100%;
+}
+.teams .line em {
+  white-space: normal;
+}
+.teams h2 svg {
+  vertical-align: middle;
+  color: var(--hot);
+}
+.teams button:disabled {
+  cursor: default;
+}
+.teams form,
+.teams input,
+fieldset {
+  min-width: 0;
+  width: 100%;
+}
+.teams input[type="checkbox"] {
+  width: auto;
+}
+fieldset {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  margin: 6px 0;
+}
+fieldset legend {
+  color: var(--hot);
+  padding: 0 6px;
+}
+.company {
+  display: block;
+  max-height: 54px;
+  max-width: 145px;
+  object-fit: contain;
+  align-self: start;
+  margin: 12px;
+}
+aside .switch {
+  margin: 18px 0;
+}
+aside .switch span {
+  overflow-wrap: anywhere;
+}
+aside nav button {
+  padding-block: 9px;
+}
+aside nav button:last-child {
+  margin-top: 6px;
+}
+aside footer {
+  padding-top: 10px;
+}
+[data-role="reader"] .appointment,
+[data-role="reader"] .link:disabled,
+[data-role="reader"] .intro button:disabled,
+[data-role]:not([data-role="admin"]) .figures form {
+  display: none;
+}
+[data-accent="mint"] {
+  --hot: #79e7c2;
+  --shine: #c0ffe3;
+}
+[data-accent="lilac"] {
+  --hot: #c2a4ff;
+  --shine: #f2dcff;
+}
+[data-accent="coral"] {
+  --hot: #ff9e86;
+  --shine: #ffddbd;
+}
+[data-accent]:not([data-accent="gold"]) :is(.primary, .intro button) {
+  background: linear-gradient(115deg, var(--hot), var(--shine));
+  color: #17131a;
+}
+[data-accent="mint"] .hero {
+  filter: hue-rotate(110deg);
+}
+[data-accent="lilac"] .hero {
+  filter: hue-rotate(225deg);
+}
+[data-accent="coral"] .hero {
+  filter: hue-rotate(-28deg);
+}
+[data-accent]:not([data-accent="gold"]) .intro button {
+  background: linear-gradient(115deg, #ebb24c, #ffe1a3);
+}
+body.day [data-accent="mint"] {
+  --hot: #086148;
+}
+body.day [data-accent="lilac"] {
+  --hot: #68419d;
+}
+body.day [data-accent="coral"] {
+  --hot: #9c381f;
+}
+body.day [data-accent]:not([data-accent="gold"]) .primary {
+  background: var(--shine);
+}
+@media (max-width: 800px) {
+  aside.shown {
+    overflow-y: auto;
+    bottom: 0;
+  }
+  .teams .line {
+    gap: 7px;
+  }
+  .teams section {
+    padding: 14px;
+  }
+}

@@ -24,6 +24,7 @@ export type Row = {
 export type Space = {
   name: string;
   zone: string;
+  brand?: { accent: string; logo?: string };
   currency: string;
   stages: string[];
   rows: Row[];

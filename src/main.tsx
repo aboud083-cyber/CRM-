@@ -7,6 +7,17 @@ import "./style.css";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const db = url && key ? createClient(url, key) : null;
+async function teamRequest(op: string, args: Record<string, unknown>) {
+  if (!db) throw Error("Connexion requise");
+  const { data, error } = await db.rpc("voltane_team", { op, args });
+  if (error)
+    throw Error(
+      error.code === "PGRST202"
+        ? "Équipes non activées. Appliquez la migration 002_teams.sql dans Supabase."
+        : error.message,
+    );
+  return data;
+}
 const storage = "sillage-v1";
 function Root() {
   const [user, U] = useState<string>(),
@@ -78,6 +89,9 @@ function Root() {
   if (data)
     return (
       <App
+        key={user}
+        user={user}
+        request={db ? teamRequest : undefined}
         spaces={data}
         save={save}
         logout={db ? () => db?.auth.signOut() : undefined}
