@@ -2,7 +2,7 @@ import Horizon from "./Horizon";
 import { Focus, ArrowRight, Sun, Moon } from "lucide-react";
 import { useState, useEffect, type FormEvent } from "react";
 import {
-  Waves,
+  Orbit,
   LayoutDashboard,
   Users,
   Building2,
@@ -391,7 +391,7 @@ export default function App({
     <>
       <aside className={menu ? "shown" : ""}>
         <h2>
-          <Waves /> Sillage
+          <Orbit /> Sillage
         </h2>
         <label className="switch">
           <Building2 />
@@ -483,6 +483,14 @@ export default function App({
           <>
             <div className="hero">
               <Horizon />
+              <div className="track">
+                <div
+                  style={{
+                    width:
+                      (100 * finished) / (finished + queue.length || 1) + "%",
+                  }}
+                />
+              </div>
               <div className="intro">
                 <div className="eyebrow">
                   <span /> {finished} / {finished + queue.length} actions
@@ -575,6 +583,18 @@ export default function App({
                         (score >= 60 ? "late" : score >= 30 ? "medium" : "")
                       }
                     >
+                      <svg aria-hidden="true" viewBox="0 0 40 40">
+                        <circle
+                          cx="20"
+                          cy="20"
+                          r="18"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          pathLength="100"
+                          strokeDasharray={score + " 100"}
+                        />
+                      </svg>
                       {score}
                     </span>
                     <div className="grow">
