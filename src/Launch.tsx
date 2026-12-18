@@ -186,11 +186,35 @@ export function Launch({
     }
     if (
       err.code === "email_address_not_authorized" ||
-      err.status === 500 ||
-      /sending confirmation/i.test(err.message)
+      /email address not authorized/i.test(err.message)
     )
-      return t(
-        "Envoi impossible. Signalez le problème au propriétaire de sawda CRM.|Delivery failed. Contact the site owner.|Error de envío. Contacta al administrador.|Falha no envio. Contate o administrador.|تعذر الإرسال. تواصل مع المسؤول.",
+      return (
+        t(
+          "Le service d’envoi refuse cette adresse. Contactez le propriétaire du site.|Email address not authorized.|Dirección no autorizada.|Endereço não autorizado.|العنوان غير مصرح به.",
+        ) + " [EMAIL-REFUSED]"
+      );
+    if (/database error/i.test(err.message))
+      return (
+        t(
+          "La base de données a refusé la demande. Contactez le propriétaire du site.|Database error. Contact the site owner.|Error de base de datos.|Erro de banco de dados.|خطأ في قاعدة البيانات.",
+        ) + " [AUTH-DB]"
+      );
+    if (
+      /sending (confirmation|recovery|magic link|email)|smtp/i.test(err.message)
+    )
+      return (
+        t(
+          "Le service d’envoi n’a pas pu expédier l’e-mail. Réessayez plus tard.|Email delivery failed. Try later.|Error de envío. Inténtalo más tarde.|Falha no envio. Tente mais tarde.|تعذر الإرسال. حاول لاحقًا.",
+        ) + " [AUTH-MAIL]"
+      );
+    if (err.status && err.status >= 500)
+      return (
+        t(
+          "Le service d’authentification est indisponible. Réessayez plus tard.|Authentication unavailable.|Autenticación no disponible.|Autenticação indisponível.|خدمة المصادقة غير متاحة.",
+        ) +
+        " [AUTH-" +
+        err.status +
+        "]"
       );
     return err.message;
   }

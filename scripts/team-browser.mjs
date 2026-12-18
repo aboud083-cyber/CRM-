@@ -64,6 +64,22 @@ export async function testBrowser(pg, uid) {
           json: { message: "Email not confirmed", code: "email_not_confirmed" },
         });
       if (path === "/auth/v1/signup") {
+        const email = r.request().postDataJSON().email;
+        if (
+          email === "db@example.com" ||
+          email === "mail@example.com" ||
+          email === "server@example.com"
+        )
+          return r.fulfill({
+            status: 500,
+            json: {
+              message: email.startsWith("db")
+                ? "Database error saving new user"
+                : email.startsWith("mail")
+                  ? "Error sending confirmation email"
+                  : "Unexpected failure",
+            },
+          });
         assert.equal(r.request().postDataJSON().data.signup_source, "linkedin");
         assert.equal(r.request().postDataJSON().data.full_name, "Client Test");
         return r.fulfill({ json: { id: uid(3), email: "3@example.com" } });
@@ -120,6 +136,16 @@ export async function testBrowser(pg, uid) {
       await p.locator("[name=name]").fill("Client Test");
       await p.locator("[name=email]").fill("3@example.com");
       await p.locator("[name=password]").fill("test-only");
+      for (const [name, code] of [
+        ["db", "AUTH-DB"],
+        ["mail", "AUTH-MAIL"],
+        ["server", "AUTH-500"],
+      ]) {
+        await p.locator("[name=email]").fill(name + "@example.com");
+        await click(p, "Créer un compte");
+        await p.getByText(new RegExp(code)).waitFor();
+      }
+      await p.locator("[name=email]").fill("3@example.com");
       await click(p, "Créer un compte");
       await p.getByText("Confirmer mon e-mail").waitFor();
       assert.equal(
