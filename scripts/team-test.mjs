@@ -181,6 +181,61 @@ assert.equal(
   (await call(1, "load")).doc.rows.find((r) => r.id === "p").amount,
   2450,
 );
+// OWNERTEST
+await pg.exec(`reset role;
+alter table auth.users add column created_at timestamptz default now(), add column last_sign_in_at timestamptz,add column raw_user_meta_data jsonb;
+update public.sawda_access set owner_access=true where account='${uid(1)}';
+alter table public.private_crm enable row level security;
+create policy mock on public.private_crm for all to authenticated using (true);
+grant select,insert on public.private_crm to authenticated;
+insert into public.private_crm values (1);`);
+const ownerSql = fs.readFileSync("supabase/migrations/006_owner.sql", "utf8");
+await pg.exec(ownerSql);
+await pg.exec(ownerSql);
+await pg.exec(
+  `insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values ('${uid(6)}','tester@example.com',now()-interval '16 days','{"signup_source":"linkedin"}');set role authenticated`,
+);
+async function portal(n, op, args = {}) {
+  await pg.exec("set test.uid='" + uid(n) + "'");
+  return (
+    await pg.query("select public.sawda_portal($1,$2) d", [
+      op,
+      JSON.stringify(args),
+    ])
+  ).rows[0].d;
+}
+const status = async () =>
+  (await pg.query("select public.sawda_status() d")).rows[0].d;
+const tester = { id: uid(6), days: 7 };
+await assert.rejects(portal(6, "list"), /Propriétaire/);
+await assert.rejects(portal(6, "gift", tester), /Propriétaire/);
+await assert.rejects(portal(1, "suspend", { id: uid(1) }), /invalide/);
+assert.equal((await portal(1, "list", { linkedin: true })).total, 1);
+assert.equal((await status()).stats.expired, 1);
+await portal(1, "extend", tester);
+await portal(6, "visit");
+assert.equal((await status()).days, 7);
+await portal(1, "gift", tester);
+await portal(6, "feedback", { message: "Facile à utiliser" });
+assert.ok((await status()).gift);
+const message = (await portal(1, "messages")).items[0];
+assert.equal(message.email, "tester@example.com");
+await portal(1, "handle", { id: message.id, handled: true });
+assert.equal((await portal(1, "list")).pending, 0);
+assert.equal((await status()).stats.monthly, 0);
+await portal(1, "suspend", { id: uid(3) });
+await assert.rejects(call(3, "load"), /suspendu/);
+assert.equal((await status()).suspended, true);
+assert.equal(
+  (await pg.query("select * from public.private_crm")).rows.length,
+  0,
+);
+await assert.rejects(upload("private/" + uid(3) + "/0/a/doc.pdf"));
+await portal(1, "resume", { id: uid(3) });
+assert.equal((await call(3, "load")).role, "developer");
+console.log(
+  "Accès propriétaire, LinkedIn, essais, cadeaux, retours et suspensions vérifiés",
+);
 if (process.argv.includes("--browser"))
   await (await import("./team-browser.mjs")).testBrowser(pg, uid);
 await pg.close();

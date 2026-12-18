@@ -47,6 +47,7 @@ export async function testBrowser(pg, uid) {
       if (path === "/auth/v1/recover" || path === "/auth/v1/logout")
         return r.fulfill({ json: {} });
       if (path === "/auth/v1/signup") {
+        assert.equal(r.request().postDataJSON().data.signup_source, "linkedin");
         assert.equal(r.request().postDataJSON().data.full_name, "Client Test");
         return r.fulfill({ json: { id: uid(3), email: "3@example.com" } });
       }
@@ -62,19 +63,30 @@ export async function testBrowser(pg, uid) {
             user: { id: uid(n), email: n + "@example.com" },
           },
         });
-      if (path === "/rest/v1/rpc/sawda_status")
+      if (n !== 1 && path === "/rest/v1/rpc/sawda_status")
         return r.fulfill({ json: { days: 14, legacy: false } });
       if (path === "/rest/v1/private_crm") return r.fulfill({ json: [] });
-      if (path === "/rest/v1/rpc/voltane_team") {
+      if (
+        [
+          "/rest/v1/rpc/voltane_team",
+          "/rest/v1/rpc/sawda_portal",
+          "/rest/v1/rpc/sawda_status",
+        ].includes(path)
+      ) {
         const { op, args } = r.request().postDataJSON();
         try {
           const json = await pg.transaction(async (tx) => {
             await tx.exec("set local test.uid='" + uid(n) + "'");
+            if (path.endsWith("sawda_status"))
+              return (await tx.query("select public.sawda_status() result"))
+                .rows[0].result;
             return (
-              await tx.query("select public.voltane_team($1,$2) result", [
-                op,
-                JSON.stringify(args),
-              ])
+              await tx.query(
+                path.endsWith("sawda_portal")
+                  ? "select public.sawda_portal($1,$2) result"
+                  : "select public.voltane_team($1,$2) result",
+                [op, JSON.stringify(args)],
+              )
             ).rows[0].result;
           });
           return r.fulfill({ json });
@@ -85,7 +97,7 @@ export async function testBrowser(pg, uid) {
       }
       return r.abort();
     });
-    await p.goto("http://localhost/");
+    await p.goto("http://localhost/?utm_source=linkedin");
     if (n === 1) {
       await click(p, "Essayer gratuitement");
       await p.locator("[name=name]").fill("Client Test");
@@ -119,10 +131,34 @@ export async function testBrowser(pg, uid) {
     await p.locator("[name=password]").fill("test-only");
     await click(p, "Connexion");
     await click(p, "Paramètres");
+    if (n === 1) {
+      await click(p, "Espace propriétaire");
+      await p.getByText("tester@example.com", { exact: true }).waitFor();
+      await click(p, "LinkedIn");
+      await p.getByText("1 compte(s)", { exact: true }).waitFor();
+      if (process.env.OWNER_CAPTURE)
+        await p.screenshot({ path: process.env.OWNER_CAPTURE, fullPage: true });
+      await click(p, "Suspendre");
+      await click(p, "Confirmer");
+      await click(p, "Réactiver");
+      await click(p, "Confirmer");
+      await p.locator(".entry").getByText("Offert", { exact: true }).waitFor();
+      await p.getByRole("button", { name: /Retours ·/ }).click();
+      await p.getByText("Facile à utiliser").waitFor();
+      await click(p, "← Retour au CRM");
+      await click(p, "Paramètres");
+    } else {
+      assert.equal(await p.getByText(/Espace propriétaire/).count(), 0);
+      await p.getByRole("textbox", { name: /Votre retour/ }).fill("Mon avis");
+      await click(p, "Envoyer mon avis");
+      await p.getByText("Merci pour votre retour.").waitFor();
+    }
     await click(p, "Application");
     await click(p, "Abonnement");
-    await p.getByText(/14 jours d’essai restants/).waitFor();
-    assert.equal(await p.getByText(/Espace propriétaire/).count(), 0);
+    if (n !== 1) {
+      await p.getByText(/14 jours d’essai restants/).waitFor();
+      assert.equal(await p.getByText(/Espace propriétaire/).count(), 0);
+    }
     await click(p, "Retour");
     await click(p, "Équipes");
     return p;

@@ -1,3 +1,4 @@
+import { Feedback } from "./Owner";
 import { Activity, Reach, Prospects, Intelligence } from "./Growth";
 import { Attachments } from "./Attachments";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -101,6 +102,7 @@ const id = () => crypto.randomUUID();
 const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 export default function App({
+  openOwner,
   account,
   labels,
   accountLabel,
@@ -112,6 +114,7 @@ export default function App({
   save,
   logout,
 }: {
+  openOwner?: () => void;
   account: () => void;
   labels: string[];
   accountLabel: string;
@@ -1038,6 +1041,11 @@ export default function App({
               <>
                 <h2>Préférences personnelles</h2>
                 <p>{self}</p>
+                {openOwner && (
+                  <button className="primary" onClick={openOwner}>
+                    Espace propriétaire
+                  </button>
+                )}
                 <button onClick={() => setLight(!light)}>
                   Thème · {light ? "Clair" : "Sombre"}
                 </button>
@@ -1055,6 +1063,7 @@ export default function App({
                   />{" "}
                   Menu compact
                 </label>
+                {db && <Feedback db={db} />}
               </>
             ) : (
               <>

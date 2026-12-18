@@ -118,3 +118,8 @@ test("Contrôle du mode, activation et arrêt du renouvellement", async () => {
   assert.equal((await invoke({ op: "cancel" }))[0], 200);
   assert.equal(row.ending, true);
 });
+test("Un compte suspendu ne peut pas lancer un paiement", async () => {
+  row.suspended = true;
+  assert.equal((await invoke(order))[0], 403);
+  delete row.suspended;
+});

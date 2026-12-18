@@ -129,3 +129,14 @@ Dans Abonnement, sélectionner Mensuel ou Annuel puis Tester Stripe. Utiliser un
 - La vitrine, l’inscription, la connexion, la page d’abonnement et la navigation sont proposées en français, anglais, espagnol, portugais et arabe. Les fiches métier, les e-mails Supabase et certains messages système ne sont pas traduits par ce module.
 - Cette version sert aux essais. Aucune collecte de fonds réels. Avant toute commercialisation, prévoir la gestion des événements Stripe en arrière-plan, les contrôles d’accès par formule, les limites d’usage, les obligations fiscales, les mentions légales et la protection des données. Utiliser des exemples fictifs pendant les tests.
 - Exécuter `npm run test:launch` pour tester les abonnements simulés et les droits en PostgreSQL, puis `npm run test:teams:browser` et `npm run test:e2e` pour les parcours navigateur.
+
+## Gestion des comptes et des retours
+
+Exécuter [006_owner.sql](supabase/migrations/006_owner.sql) après les migrations 001 à 005. Le script peut être rejoué. Il déplace la fonction d’équipe dans le schéma privé et contrôle les suspensions dans son point d’entrée public. Ne pas réinstaller les anciennes migrations par-dessus. Garder le schéma voltane privé.
+
+Pour activer le premier propriétaire, utiliser la requête avec le UID vérifié de la section Abonnements. Ne jamais utiliser un identifiant communiqué par un tiers. Un administrateur d’équipe ne reçoit aucun droit de gestion de la plateforme. Paramètres → Personnel → Espace propriétaire ouvre la liste filtrable et les retours. Les statistiques de facturation restent accessibles dans Application → Abonnement.
+
+- Suspendre bloque le CRM côté serveur, y compris les espaces partagés et les nouveaux accès aux fichiers du CRM. Cette action ne désactive pas le compte Auth, ne révoque pas les fichiers déjà téléchargés et ne résilie pas Stripe. L’interface ouverte actualise le statut toutes les minutes et au retour au premier plan.
+- Prolonger ou offrir ajoute 1 à 365 jours à la période restante ou à la date actuelle si l’essai a expiré. L’accès offert donne le CRM complet, sans paiement ni renouvellement. Il est distinct des recettes Stripe. Les changements d’accès sont consignés dans voltane.audit.
+- Partager le lien avec ?utm_source=linkedin. La source enregistrée lors de la création est indicative et déclarative. Le compteur inclut les comptes non confirmés. Les visites reposent sur les ouvertures et retours au premier plan après authentification, regroupés par jour UTC. La dernière connexion vient de Supabase Auth. Ces indicateurs ne mesurent ni les clics sur le lien ni le temps de travail.
+- Les retours de Paramètres → Personnel sont associés au compte et limités à cinq par heure. Seuls les propriétaires les lisent. Les comptes dont l’essai est terminé peuvent aussi écrire depuis la page d’abonnement. Prévoir une information de confidentialité et une durée de conservation avant diffusion publique.

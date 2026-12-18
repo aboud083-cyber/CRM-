@@ -1,3 +1,4 @@
+import { Owner, Feedback } from "./Owner";
 import { useEffect, useState, type ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -290,7 +291,15 @@ export function Launch({
                             password,
                             options: {
                               emailRedirectTo: redirectTo,
-                              data: { full_name: String(f.get("name")).trim() },
+                              data: {
+                                signup_source:
+                                  new URLSearchParams(location.search)
+                                    .get("utm_source")
+                                    ?.toLowerCase() === "linkedin"
+                                    ? "linkedin"
+                                    : undefined,
+                                full_name: String(f.get("name")).trim(),
+                              },
                             },
                           })
                         : await db.auth.signInWithPassword({ email, password });
@@ -413,6 +422,8 @@ type Status = {
   ending?: boolean;
   until?: string;
   stats?: Stats;
+  suspended?: boolean;
+  gift?: string;
   setup?: boolean;
 };
 const sample: Status = {
@@ -432,10 +443,17 @@ export function Access({
   children,
 }: {
   db: SupabaseClient | null;
-  children: (open: () => void, labels: string[], title: string) => ReactNode;
+  children: (
+    open: () => void,
+    labels: string[],
+    title: string,
+    owner?: () => void,
+  ) => ReactNode;
 }) {
   const l = useLocale(),
     { t, picker, lang, dir, labels } = l;
+  const [version, refreshStats] = useState(0),
+    [manage, showOwner] = useState(false);
   const [status, A] = useState<Status | null>(db ? null : sample),
     [open, O] = useState(new URLSearchParams(location.search).has("billing")),
     [busy, B] = useState(false),
@@ -459,7 +477,10 @@ export function Access({
     if (!db) return;
     let valid = true;
     const client = db;
+    let nextSync = 0,
+      sequence = 0;
     async function refresh() {
+      const current = ++sequence;
       const result = await client.rpc("sawda_status");
       if (!valid) return;
       if (result.error) {
@@ -469,7 +490,8 @@ export function Access({
         return;
       }
       let next = result.data as Status;
-      if (next.linked) {
+      if (next.linked && !next.suspended && Date.now() >= nextSync) {
+        nextSync = Date.now() + 300000;
         try {
           await request("sync");
           const updated = await client.rpc("sawda_status");
@@ -478,15 +500,27 @@ export function Access({
           if (valid) E("Actualisation indisponible.");
         }
       }
-      if (valid) A(next);
+      if (valid && current === sequence) A(next);
     }
     void refresh();
-    const timer = setInterval(refresh, 300000);
+    const timer = setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
     return () => {
       valid = false;
       clearInterval(timer);
+      window.removeEventListener("focus", refresh);
     };
-  }, [db]);
+  }, [db, version]);
+  useEffect(() => {
+    if (!db || !status || status.suspended || status.setup) return;
+    const visit = () => {
+      if (!document.hidden)
+        void db.rpc("sawda_portal", { op: "visit", args: {} }).then(() => {});
+    };
+    visit();
+    document.addEventListener("visibilitychange", visit);
+    return () => document.removeEventListener("visibilitychange", visit);
+  }, [db, !!status, status?.suspended, status?.setup]);
   if (!status)
     return (
       <div className="launch">
@@ -497,9 +531,41 @@ export function Access({
         </div>
       </div>
     );
-  const allowed = status.legacy || status.plan || status.days > 0;
+  if (status.suspended)
+    return (
+      <div className="launch">
+        <div className="shell">
+          <section>
+            <h2>Accès suspendu</h2>
+            <p>Contactez le propriétaire de sawda CRM.</p>
+            <button onClick={() => location.reload()}>Actualiser</button>
+            <button onClick={() => db?.auth.signOut()}>Déconnexion</button>
+          </section>
+        </div>
+      </div>
+    );
+  if (manage && db && status.stats)
+    return (
+      <div className="launch">
+        <div className="shell">
+          <button onClick={() => showOwner(false)}>← Retour au CRM</button>
+          <section>
+            <h2>Espace propriétaire</h2>
+            <Owner db={db} refresh={() => refreshStats((v) => v + 1)} />
+          </section>
+        </div>
+      </div>
+    );
+  const allowed =
+    status.gift || status.legacy || status.plan || status.days > 0;
   const account = t("Abonnement|Subscription|Suscripción|Assinatura|الاشتراك");
-  if (!open && allowed) return children(() => O(true), labels, account);
+  if (!open && allowed)
+    return children(
+      () => O(true),
+      labels,
+      account,
+      db && status.stats ? () => showOwner(true) : undefined,
+    );
   const stats = status.stats;
   async function action(op: string, plan?: string, year?: boolean) {
     if (!db || status?.setup) return E(t(config));
@@ -560,25 +626,28 @@ export function Access({
           <p>
             {status.setup
               ? t(config)
-              : status.plan
-                ? status.plan +
-                  " · " +
-                  t(status.yearly ? annual : monthly) +
-                  " · " +
-                  new Date(status.until!).toLocaleDateString(lang)
-                : status.legacy
-                  ? t(
-                      "Accès conservé|Existing access|Acceso conservado|Acesso mantido|الوصول محفوظ",
-                    )
-                  : status.days
-                    ? status.days +
-                      " " +
-                      t(
-                        "jours d’essai restants|trial days left|días de prueba|dias de teste|أيام متبقية",
+              : status.gift && !status.plan
+                ? "Accès offert jusqu’au " +
+                  new Date(status.gift).toLocaleDateString(lang)
+                : status.plan
+                  ? status.plan +
+                    " · " +
+                    t(status.yearly ? annual : monthly) +
+                    " · " +
+                    new Date(status.until!).toLocaleDateString(lang)
+                  : status.legacy
+                    ? t(
+                        "Accès conservé|Existing access|Acceso conservado|Acesso mantido|الوصول محفوظ",
                       )
-                    : t(
-                        "Essai terminé|Trial ended|Prueba finalizada|Teste encerrado|انتهت التجربة",
-                      )}
+                    : status.days
+                      ? status.days +
+                        " " +
+                        t(
+                          "jours d’essai restants|trial days left|días de prueba|dias de teste|أيام متبقية",
+                        )
+                      : t(
+                          "Essai terminé|Trial ended|Prueba finalizada|Teste encerrado|انتهت التجربة",
+                        )}
           </p>
           {status.plan &&
             (status.ending ? (
@@ -638,6 +707,11 @@ export function Access({
               )}{" "}
               {!db && "· Démo"}
             </h2>
+            {db && (
+              <button onClick={() => showOwner(true)}>
+                Gérer les utilisateurs et les retours
+              </button>
+            )}
             <div className="owner8">
               {[
                 ["Comptes|Accounts|Cuentas|Contas|حسابات", stats.users],
@@ -662,6 +736,11 @@ export function Access({
                 </div>
               ))}
             </div>
+          </section>
+        )}
+        {db && !allowed && (
+          <section>
+            <Feedback db={db} />
           </section>
         )}
         {!status.plan && (

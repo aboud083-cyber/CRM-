@@ -43,10 +43,11 @@ export default async function handle(req, res) {
     const db = createClient(url, secret, options);
     const table = () => db.from("sawda_access");
     const { data: row, error } = await table()
-      .select("customer")
+      .select("customer,suspended")
       .eq("account", user.id)
       .maybeSingle();
     if (error) return fail(503, "setup");
+    if (row?.suspended) return fail(403, "suspended");
     async function stripe(path, body, id) {
       const headers = {
         Authorization: "Bearer " + key,

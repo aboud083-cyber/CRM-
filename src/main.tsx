@@ -13,9 +13,7 @@ async function teamRequest(op: string, args: Record<string, unknown>) {
   const { data, error } = await db.rpc("voltane_team", { op, args });
   if (error)
     throw Error(
-      error.code === "PGRST202"
-        ? "Équipes indisponibles."
-        : error.message,
+      error.code === "PGRST202" ? "Équipes indisponibles." : error.message,
     );
   return data;
 }
@@ -153,8 +151,9 @@ function Root() {
   if (data)
     return (
       <Access key={user} db={db}>
-        {(account, labels, accountLabel) => (
+        {(account, labels, accountLabel, owner) => (
           <App
+            openOwner={owner}
             account={account}
             labels={labels}
             accountLabel={accountLabel}
