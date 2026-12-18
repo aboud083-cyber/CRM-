@@ -31,6 +31,11 @@ export async function testBrowser(pg, uid) {
     await p.route("**/*", async (r) => {
       const url = new URL(r.request().url()),
         path = url.pathname;
+      if (url.hostname === "localhost" && path === "/api/feedback") {
+        assert.equal(r.request().headers().authorization, "Bearer test");
+        assert.deepEqual(r.request().postDataJSON(), { message: "Mon avis" });
+        return r.fulfill({ json: { saved: true } });
+      }
       if (url.hostname === "localhost") {
         const body = files.get(path === "/" ? "/index.html" : path);
         if (!body) return r.abort();

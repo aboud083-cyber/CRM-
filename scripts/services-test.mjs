@@ -80,3 +80,69 @@ test("Envoi confirmé et dédoublonné", async () => {
   await run(mail);
   assert.equal(calls.at(-1).headers["Idempotency-Key"], key);
 });
+
+import feedback from "../api/feedback.mjs";
+test("Avis enregistré avant envoi au destinataire fixe, y compris si Resend échoue", async (t) => {
+  process.env.SAWDA_FEEDBACK_TO = "admin@example.com";
+  const events = [];
+  let refused = false,
+    quota = false;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const path = new URL(url).pathname;
+    events.push(path);
+    if (path === "/auth/v1/user")
+      return Response.json({
+        id: "account",
+        email: "sender@example.com",
+        email_confirmed_at: "2026-01-01",
+      });
+    if (path === "/rest/v1/rpc/sawda_portal") {
+      assert.deepEqual(JSON.parse(options.body), {
+        op: "feedback",
+        args: { message: "Retour test" },
+      });
+      return quota
+        ? Response.json(
+            { message: "Limite de cinq retours par heure" },
+            { status: 400 },
+          )
+        : Response.json({});
+    }
+    const mail = JSON.parse(options.body);
+    events.push(mail);
+    return Response.json({}, { status: refused ? 403 : 200 });
+  });
+  const invoke = (authorization = "Bearer test") =>
+    feedback(
+      {
+        method: "POST",
+        headers: { authorization },
+        body: {
+          to: "other@example.com",
+          email: "fake@example.com",
+          message: "Retour test",
+        },
+      },
+      {
+        setHeader() {},
+        status(code) {
+          return { json: (value) => [code, value] };
+        },
+      },
+    );
+  assert.equal((await invoke(""))[0], 401);
+  assert.deepEqual(await invoke(), [200, { saved: true }]);
+  assert.deepEqual(events.slice(0, 3), [
+    "/auth/v1/user",
+    "/rest/v1/rpc/sawda_portal",
+    "/emails",
+  ]);
+  assert.deepEqual(events[3].to, ["admin@example.com"]);
+  assert.match(events[3].text, /sender@example.com/);
+  assert.match(events[3].text, /Retour test/);
+  refused = true;
+  assert.deepEqual(await invoke(), [200, { saved: true }]);
+  quota = true;
+  assert.equal((await invoke())[0], 429);
+  assert.equal(events.filter((x) => x === "/emails").length, 2);
+});

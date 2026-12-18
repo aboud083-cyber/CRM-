@@ -148,3 +148,9 @@ Le lien /?confirmation permet de renvoyer le message Supabase Auth pour une insc
 En cas d’incident, vérifier Authentication → Users, les journaux Auth et les événements de livraison du fournisseur à l’heure de la demande. Vérifier également les quotas Supabase et le dossier indésirable. Une réponse positive au renvoi ne prouve pas la livraison. Tester avec une adresse externe contrôlée avant diffusion.
 
 En cas de blocage, consulter les journaux Auth du projet et rechercher la requête /signup ou /resend à l’heure de l’échec. AUTH-MAIL indique une erreur d’expédition, EMAIL-REFUSED une restriction du destinataire, AUTH-DB un échec en base et AUTH-500 une erreur serveur non classée. Ne jamais transmettre de jeton, de mot de passe ni de lien de confirmation dans les rapports d’incident.
+
+## Notification des avis par e-mail
+
+Sur Vercel, définir côté serveur RESEND_API_KEY (clé API Resend autorisée à envoyer) et SAWDA_FEEDBACK_TO (adresse du propriétaire), puis redéployer. Sans domaine vérifié, utiliser l’adresse du compte Resend comme destinataire et conserver l’expéditeur par défaut onboarding@resend.dev. Pour un domaine vérifié, définir éventuellement SAWDA_FEEDBACK_FROM. Ces variables ne doivent jamais porter le préfixe VITE_.
+
+Le formulaire passe par /api/feedback. Le serveur vérifie la session, enregistre l’avis avec les droits du compte, puis tente un envoi texte. Le destinataire est configuré par le déployeur. L’adresse de l’auteur est celle déclarée sur le compte, potentiellement non vérifiée si la confirmation est désactivée. Le succès du formulaire confirme l’enregistrement uniquement. Sans configuration ou en cas d’échec, consulter les logs Vercel (feedback) puis les événements Resend. Il n’y a pas de renvoi automatique. Les anciens avis et les écritures directes dans Supabase ne déclenchent pas de notification. Pour tester, envoyer un avis fictif depuis le site déployé et vérifier le CRM et la boîte de réception.

@@ -68,7 +68,29 @@ export function Feedback({ db }: { db: SupabaseClient }) {
         wait(true);
         tell("");
         try {
-          await portal(db, "feedback", { message: msg.trim() });
+          const {
+            data: { session },
+          } = await db.auth.getSession();
+          if (!session) throw Error("Reconnectez-vous.");
+          const message = msg.trim();
+          const response = await fetch("/api/feedback", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + session.access_token,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ message }),
+          });
+          if (response.status === 404 || response.status === 405) {
+            // Le serveur Vite local ne charge pas les fonctions Vercel.
+            await portal(db, "feedback", { message });
+          } else {
+            const result = await response.json().catch(() => null);
+            if (!response.ok || !result?.saved)
+              throw Error(
+                result?.error || "Impossible de confirmer la réception.",
+              );
+          }
           set("");
           tell("Merci pour votre retour.");
         } catch (e) {
@@ -80,7 +102,8 @@ export function Feedback({ db }: { db: SupabaseClient }) {
     >
       <h3>Donner mon avis</h3>
       <label>
-        Votre retour sera transmis au propriétaire avec votre adresse e-mail.
+        Votre retour et votre adresse e-mail seront transmis au propriétaire du
+        CRM par e-mail.
         <textarea
           rows={4}
           required
