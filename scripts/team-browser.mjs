@@ -46,6 +46,23 @@ export async function testBrowser(pg, uid) {
       if (url.hostname !== "team.example.com") return r.abort();
       if (path === "/auth/v1/recover" || path === "/auth/v1/logout")
         return r.fulfill({ json: {} });
+      if (path === "/auth/v1/resend") {
+        const { email, type } = r.request().postDataJSON();
+        assert.equal(type, "signup");
+        assert.equal(url.searchParams.get("redirect_to"), "http://localhost/");
+        if (email === "limit@example.com")
+          return r.fulfill({ status: 429, json: { message: "rate limit" } });
+        assert.equal(email, "3@example.com");
+        return r.fulfill({ json: {} });
+      }
+      if (
+        path === "/auth/v1/token" &&
+        r.request().postDataJSON().email === "pending@example.com"
+      )
+        return r.fulfill({
+          status: 400,
+          json: { message: "Email not confirmed", code: "email_not_confirmed" },
+        });
       if (path === "/auth/v1/signup") {
         assert.equal(r.request().postDataJSON().data.signup_source, "linkedin");
         assert.equal(r.request().postDataJSON().data.full_name, "Client Test");
@@ -104,7 +121,28 @@ export async function testBrowser(pg, uid) {
       await p.locator("[name=email]").fill("3@example.com");
       await p.locator("[name=password]").fill("test-only");
       await click(p, "Créer un compte");
-      await p.getByText(/E-mail de confirmation envoyé/).waitFor();
+      await p.getByText("Confirmer mon e-mail").waitFor();
+      assert.equal(
+        await p.locator("[name=email]").inputValue(),
+        "3@example.com",
+      );
+      assert.ok(
+        await p.getByRole("button", { name: /Renvoyer le lien/ }).isDisabled(),
+      );
+      await p.goto("http://localhost/?confirmation");
+      await p.locator("[name=email]").fill("3@example.com");
+      await click(p, "Renvoyer le lien");
+      await p.getByText(/Si ce compte attend/).waitFor();
+      await p.goto("http://localhost/");
+      await click(p, "Connexion");
+      await p.locator("[name=email]").fill("pending@example.com");
+      await p.locator("[name=password]").fill("test-only");
+      await click(p, "Connexion");
+      await p.getByText("Confirmer mon e-mail").waitFor();
+      await p.locator("[name=email]").fill("limit@example.com");
+      await click(p, "Renvoyer le lien");
+      await p.getByText(/Limite d’envoi/).waitFor();
+      console.log("Confirmation, renvoi, compte en attente et quota vérifiés");
       await click(p, "Retour");
     }
     await click(p, "Connexion");

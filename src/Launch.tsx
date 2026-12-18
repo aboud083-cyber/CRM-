@@ -151,17 +151,48 @@ export function Launch({
 }) {
   const l = useLocale(),
     { t, picker, lang, dir } = l;
-  const [view, V] = useState("home"),
+  const [address, setAddress] = useState(""),
+    [wait, count] = useState(0);
+  useEffect(() => {
+    if (!wait) return;
+    const timer = setTimeout(() => count((n) => Math.max(0, n - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+  const [view, V] = useState(
+      db && new URLSearchParams(location.search).has("confirmation")
+        ? "confirm"
+        : "home",
+    ),
     [busy, B] = useState(false),
     [error, E] = useState(""),
     [visible, S] = useState(false);
-  const signup = view === "signup",
+  const confirmEmail = view === "confirm",
+    signup = view === "signup",
     forgot = view === "forgot";
   function go(v: string) {
     V(v);
     E("");
     S(false);
     window.scrollTo(0, 0);
+  }
+  const resend =
+    "Renvoyer le lien|Resend link|Reenviar enlace|Reenviar link|إعادة إرسال الرابط";
+  function problem(err: { code?: string; message: string; status?: number }) {
+    if (err.status === 429 || err.code === "over_email_send_rate_limit") {
+      count(60);
+      return t(
+        "Limite d’envoi atteinte. Réessayez plus tard.|Email limit reached. Try later.|Límite alcanzado. Inténtalo más tarde.|Limite atingido. Tente mais tarde.|حاول لاحقًا.",
+      );
+    }
+    if (
+      err.code === "email_address_not_authorized" ||
+      err.status === 500 ||
+      /sending confirmation/i.test(err.message)
+    )
+      return t(
+        "Envoi impossible. Signalez le problème au propriétaire de sawda CRM.|Delivery failed. Contact the site owner.|Error de envío. Contacta al administrador.|Falha no envio. Contate o administrador.|تعذر الإرسال. تواصل مع المسؤول.",
+      );
+    return err.message;
   }
   const start = () => (db ? go("signup") : enter());
   const demo =
@@ -183,7 +214,9 @@ export function Launch({
                 {t(db ? login : demo)}
               </button>
             ) : (
-              <button onClick={() => go("home")}>{t(back)}</button>
+              <button disabled={busy} onClick={() => go("home")}>
+                {t(back)}
+              </button>
             )}
           </div>
         </div>
@@ -255,13 +288,22 @@ export function Launch({
             <section>
               <h2>
                 {t(
-                  forgot
-                    ? "Mot de passe oublié|Reset password|Recuperar contraseña|Recuperar senha|استعادة كلمة المرور"
-                    : signup
-                      ? create
-                      : "Connexion|Sign in|Iniciar sesión|Entrar|تسجيل الدخول",
+                  confirmEmail
+                    ? "Confirmer mon e-mail|Confirm my email|Confirmar mi correo|Confirmar meu e-mail|تأكيد البريد"
+                    : forgot
+                      ? "Mot de passe oublié|Reset password|Recuperar contraseña|Recuperar senha|استعادة كلمة المرور"
+                      : signup
+                        ? create
+                        : "Connexion|Sign in|Iniciar sesión|Entrar|تسجيل الدخول",
                 )}
               </h2>
+              {confirmEmail && (
+                <p>
+                  {t(
+                    "Ouvrez le lien du dernier e-mail de confirmation. Vérifiez aussi vos spams et l’adresse ci-dessous.|Open the latest confirmation link. Check spam and your address below.|Abre el último enlace. Revisa el correo no deseado y tu dirección.|Abra o último link. Confira o spam e o endereço.|افتح أحدث رابط وتحقق من البريد غير المرغوب فيه والعنوان.",
+                  )}
+                </p>
+              )}
               {signup && (
                 <p>
                   {sessionStorage.getItem("sawda-choice") &&
@@ -273,7 +315,7 @@ export function Launch({
                 key={view}
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (!db || busy) return;
+                  if (!db || busy || (confirmEmail && wait > 0)) return;
                   const f = new FormData(e.currentTarget),
                     email = String(f.get("email")).trim(),
                     password = String(f.get("password"));
@@ -281,6 +323,23 @@ export function Launch({
                   B(true);
                   E("");
                   try {
+                    if (confirmEmail) {
+                      const result = await db.auth.resend({
+                        type: "signup",
+                        email,
+                        options: { emailRedirectTo: redirectTo },
+                      });
+                      if (result.error) E(problem(result.error));
+                      else {
+                        count(60);
+                        E(
+                          t(
+                            "Si ce compte attend une confirmation, vérifiez votre messagerie.|If confirmation is pending, check your inbox.|Si falta confirmar, revisa tu correo.|Se a confirmação estiver pendente, confira sua caixa de entrada.|تحقق من بريدك إذا كان التأكيد معلقًا.",
+                          ),
+                        );
+                      }
+                      return;
+                    }
                     const result = forgot
                       ? await db.auth.resetPasswordForEmail(email, {
                           redirectTo,
@@ -303,21 +362,32 @@ export function Launch({
                             },
                           })
                         : await db.auth.signInWithPassword({ email, password });
-                    if (result.error) E(result.error.message);
-                    else if (forgot)
+                    if (result.error) {
+                      if (
+                        result.error.code === "email_not_confirmed" ||
+                        /email not confirmed/i.test(result.error.message)
+                      )
+                        go("confirm");
+                      else E(problem(result.error));
+                    } else if (forgot)
                       E(
                         t(
                           "Si ce compte existe, un lien a été envoyé.|If the account exists, a link has been sent.|Si la cuenta existe, recibirás un enlace.|Se a conta existe, um link foi enviado.|إذا كان الحساب موجودًا، فقد أرسلنا رابطًا.",
                         ),
                       );
-                    else if (signup)
-                      E(
-                        t(
-                          "E-mail de confirmation envoyé.|Check your email to confirm.|Consulta tu correo para confirmar.|Confira seu e-mail para confirmar.|تحقق من بريدك لتأكيد الحساب.",
-                        ),
-                      );
+                    else if (
+                      signup &&
+                      !("session" in result.data && result.data.session)
+                    ) {
+                      go("confirm");
+                      count(60);
+                    }
                   } catch {
-                    E(t(config));
+                    E(
+                      t(
+                        "Connexion impossible. Réessayez.|Connection failed. Retry.|Conexión fallida.|Falha na conexão.|تعذر الاتصال.",
+                      ),
+                    );
                   } finally {
                     B(false);
                   }
@@ -343,11 +413,16 @@ export function Launch({
                     type="email"
                     autoComplete="email"
                     name="email"
+                    value={address}
+                    onChange={(e) => {
+                      setAddress(e.target.value);
+                      E("");
+                    }}
                     required
                     placeholder="alex@example.com"
                   />
                 </label>
-                {!forgot && (
+                {!forgot && !confirmEmail && (
                   <label>
                     {t("Mot de passe|Password|Contraseña|Senha|كلمة المرور")}
                     <div className="password8">
@@ -376,26 +451,45 @@ export function Launch({
                     </div>
                   </label>
                 )}
-                <button className="gold" disabled={busy}>
+                <button
+                  className="gold"
+                  disabled={busy || (confirmEmail && wait > 0)}
+                >
                   {t(
-                    forgot
-                      ? "Envoyer le lien|Send link|Enviar enlace|Enviar link|أرسل الرابط"
-                      : signup
-                        ? create
-                        : login,
+                    confirmEmail
+                      ? resend
+                      : forgot
+                        ? "Envoyer le lien|Send link|Enviar enlace|Enviar link|أرسل الرابط"
+                        : signup
+                          ? create
+                          : login,
                   )}
-                  <ArrowRight />
+                  {confirmEmail && wait > 0 ? (
+                    " (" + wait + " s)"
+                  ) : (
+                    <ArrowRight />
+                  )}
                 </button>
               </form>
               {error && <p role="status">{error}</p>}
+              {(view === "login" || signup) && (
+                <button disabled={busy} onClick={() => go("confirm")}>
+                  {t(
+                    "E-mail de confirmation non reçu ?|Missing confirmation email?|¿No recibiste la confirmación?|Não recebeu a confirmação?|لم يصلك بريد التأكيد؟",
+                  )}
+                </button>
+              )}
               {view === "login" && (
-                <button onClick={() => go("forgot")}>
+                <button disabled={busy} onClick={() => go("forgot")}>
                   {t(
                     "Mot de passe oublié ?|Forgot password?|¿Olvidaste la contraseña?|Esqueceu a senha?|نسيت كلمة المرور؟",
                   )}
                 </button>
               )}
-              <button onClick={() => go(view === "login" ? "signup" : "login")}>
+              <button
+                disabled={busy}
+                onClick={() => go(view === "login" ? "signup" : "login")}
+              >
                 {t(view === "login" ? create : login)}
               </button>
             </section>
