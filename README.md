@@ -45,7 +45,7 @@ Dans Calendrier, sélectionner plusieurs projets ou « Sans projet ». Dans Para
 Sur un projet avec la première migration appliquée, appliquer uniquement [002_teams.sql](supabase/migrations/002_teams.sql) dans Supabase SQL Editor. Sur une installation neuve, appliquer d’abord 001_private.sql. Garder la confirmation d’adresse activée dans Supabase Auth et configurer Site URL avec le domaine de production. Les comptes ont besoin d’une adresse confirmée. Aucune clé serveur dans Vite.
 
 1. Ouvrir **Équipes**, saisir le nom et créer une équipe vide ou cocher la copie de l’espace privé actif. La copie inclut les historiques et les archives et réattribue toutes les fiches au créateur. Elle reste indépendante de l’original.
-2. Choisir le rôle et inviter par adresse. Informer le destinataire séparément. Après connexion il accepte dans **Équipes**. L’invitation interne expire après sept jours. La renouveler remplace la précédente.
+2. Choisir le rôle et inviter par adresse. Transmettre le code en privé au destinataire après avoir vérifié son identité. Après connexion il le saisit dans **Équipes**. L’invitation interne expire après sept jours. La renouveler remplace la précédente.
 3. Dans **Paramètres**, choisir une couleur et un logo puis enregistrer. L’image est redimensionnée dans le navigateur.
 4. Retourner dans **Équipes** pour actualiser les données de l’équipe, gérer les membres ou retrouver les espaces privés. Après rechargement du navigateur, sélectionner de nouveau l’équipe. Le serveur vérifie les droits à chaque opération. Les modifications concurrentes sont rejetées. Les notifications lues en équipe sont propres à la session.
 
@@ -111,7 +111,7 @@ on conflict(account) do update set owner_access=true
 returning account;
 ```
 
-Actualiser le site et ouvrir **Abonnement**. Les compteurs agrégés concernent les comptes confirmés. Le revenu mensuel récurrent simulé exclut les renouvellements arrêtés et répartit les tarifs annuels sur douze mois. La démo locale montre des chiffres fictifs.
+Actualiser le site et ouvrir **Paramètres → Application → Abonnement**. Les compteurs agrégés concernent les comptes confirmés. Le revenu mensuel récurrent simulé exclut les renouvellements arrêtés et répartit les tarifs annuels sur douze mois. La démo locale montre des chiffres fictifs.
 
 ### Stripe en environnement de test
 
@@ -155,3 +155,11 @@ En cas de blocage, consulter les journaux Auth du projet et rechercher la requê
 Sur Vercel, définir côté serveur RESEND_API_KEY (clé API Resend autorisée à envoyer) et SAWDA_FEEDBACK_TO (adresse du propriétaire), puis redéployer. Sans domaine vérifié, utiliser l’adresse du compte Resend comme destinataire et conserver l’expéditeur par défaut onboarding@resend.dev. Pour un domaine vérifié, définir éventuellement SAWDA_FEEDBACK_FROM. Ces variables ne doivent jamais porter le préfixe VITE_.
 
 Le formulaire passe par /api/feedback. Le serveur vérifie la session, enregistre l’avis avec les droits du compte, puis tente un envoi texte. Le destinataire est configuré par le déployeur. L’adresse de l’auteur est celle déclarée sur le compte, potentiellement non vérifiée si la confirmation est désactivée. Le succès du formulaire confirme l’enregistrement uniquement. Sans configuration ou en cas d’échec, consulter les logs Vercel (feedback) puis les événements Resend. Il n’y a pas de renvoi automatique. Les anciens avis et les écritures directes dans Supabase ne déclenchent pas de notification. Pour tester, envoyer un avis fictif depuis le site déployé et vérifier le CRM et la boîte de réception.
+
+## Planning et collaboration
+
+Après les migrations 001 à 007, exécuter [008_planning.sql](supabase/migrations/008_planning.sql) dans Supabase SQL Editor. Les invitations en attente reçoivent un code. Chaque nouvel envoi renouvelle le code. Communiquer celui-ci directement à la personne invitée via un canal privé fiable. Le délai reste de sept jours. Ne jamais republier les anciens scripts d’équipe seuls après cette migration.
+
+Dans Projets → Gantt, choisir 7, 14 ou 28 jours et sélectionner un projet. Ouvrir une barre puis Modifier pour changer les dates. Les tâches sans projet restent dans Tâches et Calendrier. Un clic sur une période hors écran recentre le planning.
+
+Dans une fiche projet ou tâche, enregistrer une durée manuelle ou démarrer puis arrêter le chronomètre sur le même navigateur. Pour un commentaire partagé, sélectionner un membre autorisé ou le groupe des responsables. Les mentions apparaissent dans Notifications après synchronisation. Elles ne donnent aucun droit supplémentaire. Consulter [la revue technique](AUDIT.md) pour les limites du pilote.

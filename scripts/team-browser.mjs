@@ -246,6 +246,9 @@ export async function testBrowser(pg, uid) {
         throw e;
       });
     const reader = await login(5);
+    await reader
+      .getByLabel("Code d’invitation")
+      .fill(await admin.getByLabel("Code à transmettre").inputValue());
     await click(reader, "Accepter");
     await reader.getByText("Mon accès").waitFor();
     await click(admin, "Actualiser les équipes");
@@ -270,6 +273,39 @@ export async function testBrowser(pg, uid) {
     await click(reader, "Contacts");
     await reader.getByText("Partagé", { exact: true }).waitFor();
     assert.equal(await reader.getByText("Ajouter un contact").count(), 0);
+    await click(admin, "Projets");
+    await click(admin, "Ajouter un projet");
+    await admin.getByLabel("Nom", { exact: true }).fill("Chantier commun");
+    await click(admin, "Enregistrer");
+    await admin.getByText("Chantier commun", { exact: true }).click();
+    await admin.getByLabel("Mentionner").selectOption(uid(5));
+    await admin
+      .getByLabel("Commentaire", { exact: true })
+      .fill("Réunion prévue vendredi");
+    await click(admin, "Commenter");
+    await admin
+      .locator(".workLog")
+      .getByText(/Réunion prévue vendredi/)
+      .first()
+      .waitFor();
+    await click(admin, "Fermer");
+    await click(reader, "Actualiser l’espace");
+
+    await reader.waitForFunction(
+      () =>
+        ![...document.querySelectorAll("button")].find(
+          (el) => el.textContent === "Actualiser l’espace",
+        )?.disabled,
+    );
+    await click(reader, "Notifications");
+    await reader.getByText(/Mention ·/).waitFor();
+    await reader.getByRole("button", { name: /Chantier commun/ }).first().click();
+    await reader.getByText(/Réunion prévue vendredi/).waitFor();
+    assert.equal(
+      await reader.getByRole("button", { name: "Commenter" }).count(),
+      0,
+    );
+    await click(reader, "Fermer");
     await click(reader, "Équipes");
     await click(reader, "Retour à mes espaces privés");
     await click(reader, "Contacts");

@@ -9,6 +9,7 @@ export type Row = {
   owner: string;
   created: string;
   link?: string;
+  start?: string;
   due?: string;
   time?: string;
   wonOn?: string;
@@ -25,6 +26,9 @@ export type Row = {
   archived?: boolean;
   history: {
     actor?: string;
+    seconds?: number;
+    mention?: string;
+    eventId?: string;
     subject?: string;
     date: string;
     text: string;
@@ -172,6 +176,7 @@ export function demo() {
         link: "c" + i,
         amount: 1500 + i * 500,
         high: i === 0,
+        start: shift(d, i - 3),
         due: shift(d, 3 + i * 2),
       },
     );
@@ -182,6 +187,7 @@ export function demo() {
         kind: "Tâches",
         name: actions[i],
         link: "p" + i,
+        start: shift(d, -4),
         due: shift(d, Math.min(0, i - 2)),
       });
   });

@@ -11,7 +11,7 @@ export const roles = {
 };
 type Role = keyof typeof roles;
 type Member = { id: string; email: string; role: Role };
-type Invite = Member & { expires: string; name: string };
+type Invite = Member & { passcode?: string; expires: string; name: string };
 type Directory = {
   teams: { id: string; name: string; role: Role }[];
   invites: Invite[];
@@ -71,6 +71,7 @@ export function TeamPage({
   request?: Request;
   change: (t?: Team) => void;
 }) {
+  const [codes, code] = useState<Record<string, string>>({});
   const [directory, list] = useState<Directory>(),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
@@ -157,10 +158,24 @@ export function TeamPage({
               <small>
                 Expire le {new Date(i.expires).toLocaleDateString("fr-FR")}
               </small>
+              <label>
+                Code d’invitation
+                <input
+                  autoComplete="off"
+                  placeholder="Fourni par l’administrateur"
+                  value={codes[i.id] || ""}
+                  onChange={(e) => code({ ...codes, [i.id]: e.target.value })}
+                />
+              </label>
               <div className="toolbar">
                 <button
-                  disabled={busy}
-                  onClick={() => perform("accept", { id: i.id })}
+                  disabled={busy || !codes[i.id]?.trim()}
+                  onClick={() =>
+                    perform("accept", {
+                      id: i.id,
+                      passcode: codes[i.id].trim(),
+                    })
+                  }
                 >
                   Accepter
                 </button>
@@ -247,6 +262,19 @@ export function TeamPage({
                 <div className="line" key={i.id}>
                   <div className="grow">
                     {i.email}
+                    {i.passcode ? (
+                      <label>
+                        Code à transmettre en privé
+                        <input
+                          aria-label="Code à transmettre"
+                          readOnly
+                          value={i.passcode}
+                          onFocus={(e) => e.target.select()}
+                        />
+                      </label>
+                    ) : (
+                      <small>Protection des invitations indisponible</small>
+                    )}
                     <small>
                       {roles[i.role]} · jusqu’au{" "}
                       {new Date(i.expires).toLocaleDateString("fr-FR")}

@@ -1,3 +1,5 @@
+import { Gantt, Work } from "./Planning";
+import { duration, seconds, groupTasks } from "./lib/planning";
 import { Feedback } from "./Owner";
 import { Activity, Reach, Prospects, Intelligence } from "./Growth";
 import { Attachments } from "./Attachments";
@@ -149,6 +151,7 @@ export default function App({
     [error, H] = useState(""),
     [pending, W] = useState(false),
     [board, K] = useState(false),
+    [gantt, timeline] = useState(false),
     [owner, O] = useState(""),
     [stage, G] = useState(""),
     [csv, C] = useState<string[][]>([]),
@@ -190,20 +193,35 @@ export default function App({
           valid &&
           list.teams.find((t) => t.id === team.id)?.rev !== team.rev
         ) {
-          H("Modifications en attente de synchronisation.");
+          if (
+            !pending &&
+            !edit &&
+            !detail &&
+            !modal &&
+            !sending &&
+            page !== 5 &&
+            page !== 10
+          ) {
+            const next = (await request("load", { team: team.id })) as Team;
+            if (valid && next.role === team.role) {
+              setTeam(next);
+              H("");
+            }
+          } else H("Modifications en attente de synchronisation.");
         }
       } catch {
         if (valid) H("Vérification de l’accès impossible. Actualisez la page.");
       }
     };
-    const timer = setInterval(check, 60000);
+    const timer = setInterval(check, 30000);
     window.addEventListener("focus", check);
     return () => {
       valid = false;
       clearInterval(timer);
       window.removeEventListener("focus", check);
     };
-  }, [team, request]);
+  }, [team, request, pending, edit, detail, modal, sending, page]);
+  const childrenByProject = groupTasks(rows);
   const lookup = new Map(s.rows.map((r) => [r.id, r]));
   const by = (key?: string) => (key ? lookup.get(key) : undefined);
   const active = by(detail);
@@ -219,6 +237,10 @@ export default function App({
     C([]);
   }
   function go(p: number, f = "") {
+    if (p !== 3 || f) {
+      timeline(false);
+      K(false);
+    }
     L(50);
     close();
     if (p === 5) settingsTab("personal");
@@ -298,6 +320,7 @@ export default function App({
             ["owner", "Responsable"],
             ["stage", "Étape"],
             ["amount", "Montant"],
+            ["start", "Début"],
             ["due", "Échéance"],
             ["time", "Heure"],
             ["email", "E-mail"],
@@ -370,6 +393,7 @@ export default function App({
         phone: v("phone"),
         blocked: !!v("blocked"),
         high: !!v("high"),
+        start: v("start") || undefined,
         due: v("due"),
         time: v("time") || undefined,
         wonOn: v("wonOn") || undefined,
@@ -394,6 +418,8 @@ export default function App({
         )
       )
         return;
+      if (r.start && r.due && r.start > r.due)
+        return H("La date de début doit précéder ou égaler l’échéance.");
       if (r.time && !r.due) return H("Date du rendez-vous requise.");
       return update(r, by(r.id) ? "Fiche modifiée" : "Création");
     }
@@ -482,9 +508,10 @@ export default function App({
             {[
               r.time,
               r.kind === "Dossiers"
-                ? rows.filter((t) => t.link === r.id && t.done).length +
+                ? (childrenByProject.get(r.id) || []).filter((t) => t.done)
+                    .length +
                   "/" +
-                  rows.filter((t) => t.link === r.id).length +
+                  (childrenByProject.get(r.id) || []).length +
                   " tâches terminées"
                 : null,
               parent?.name,
@@ -625,6 +652,28 @@ export default function App({
     timeZone: s.zone,
   });
   const alerts = notices(team ? { ...s, seenAlerts: seenTeam } : s, d, clock);
+  if (team && user)
+    for (const r of rows)
+      for (const event of r.history) {
+        if (
+          event.type !== "Commentaire" ||
+          !event.eventId ||
+          event.actor === self ||
+          !(
+            event.mention === user ||
+            (manage && event.mention === "management")
+          )
+        )
+          continue;
+        const key = JSON.stringify([r.id, event.eventId]);
+        alerts.unshift({
+          key,
+          r,
+          late: false,
+          read: seenTeam.includes(key),
+          label: "Mention · " + (event.actor || "Équipe"),
+        });
+      }
   const unread = alerts.filter((a) => !a.read).length;
   useEffect(() => {
     if (
@@ -803,6 +852,31 @@ export default function App({
             </button>
           )}
         </header>
+        {team && request && !popup && (
+          <div className="teamSync">
+            <button
+              disabled={pending}
+              onClick={async () => {
+                if (!request || pending) return;
+                W(true);
+                try {
+                  const next = (await request("load", {
+                    team: team.id,
+                  })) as Team;
+                  if (next.role !== team.role) go(0);
+                  setTeam(next);
+                  H("");
+                } catch {
+                  H("Actualisation impossible.");
+                } finally {
+                  W(false);
+                }
+              }}
+            >
+              Actualiser l’espace
+            </button>
+          </div>
+        )}
         {!popup && error && <p role="alert">{error}</p>}
         {page === 0 ? (
           <>
@@ -1217,6 +1291,43 @@ export default function App({
                   </button>
                 </>
               )}
+              {page === 3 && (
+                <div
+                  className="switches projectViews"
+                  role="group"
+                  aria-label="Vue des projets"
+                >
+                  <button
+                    aria-pressed={!board && !gantt}
+                    onClick={() => {
+                      timeline(false);
+                      K(false);
+                    }}
+                  >
+                    Liste
+                  </button>
+                  {!developer && (
+                    <button
+                      aria-pressed={board}
+                      onClick={() => {
+                        timeline(false);
+                        K(true);
+                      }}
+                    >
+                      Kanban
+                    </button>
+                  )}
+                  <button
+                    aria-pressed={gantt}
+                    onClick={() => {
+                      K(false);
+                      timeline(true);
+                    }}
+                  >
+                    Gantt
+                  </button>
+                </div>
+              )}
               {page === 3 && !developer && (
                 <>
                   <select
@@ -1227,9 +1338,6 @@ export default function App({
                     <option value="">Toutes les étapes</option>
                     {options}
                   </select>
-                  <button onClick={() => K(!board)}>
-                    {board ? "Liste" : "Kanban"}
-                  </button>
                 </>
               )}
             </div>
@@ -1249,6 +1357,8 @@ export default function App({
             {report && <p role="status">{report}</p>}
             {!visible.length ? (
               empty
+            ) : page === 3 && gantt ? (
+              <Gantt projects={visible} rows={rows} day={d} show={show} />
             ) : page === 3 && board ? (
               <div className="board">
                 {s.stages.map((name, i) => (
@@ -1349,7 +1459,7 @@ export default function App({
                   {active.owner} · {active.created}{" "}
                   {active.stage != null && " · " + s.stages[active.stage]}
                 </p>
-                {active.link && (
+                {active.link && by(active.link) && (
                   <button onClick={() => show(by(active.link)!)}>
                     {by(active.link)?.name}
                     <ChevronRight />
@@ -1360,6 +1470,7 @@ export default function App({
                     active.email,
                     active.phone,
                     active.tag,
+                    active.start && "Début " + active.start,
                     active.due,
                     active.time,
                     active.wonOn && "Signature le " + active.wonOn,
@@ -1462,6 +1573,16 @@ export default function App({
                 {active.kind === "Dossiers" ? (
                   <section>
                     <h3>Tâches du projet</h3>
+                    <small>
+                      Temps cumulé ·{" "}
+                      {duration(
+                        seconds(active) +
+                          (childrenByProject.get(active.id) || []).reduce(
+                            (sum, t) => sum + seconds(t),
+                            0,
+                          ),
+                      )}
+                    </small>
                     {write && !active.archived && (
                       <button onClick={() => add("Tâches", active.id)}>
                         + Tâche
@@ -1551,6 +1672,46 @@ export default function App({
                       }}
                     />
                   )}
+                {(active.kind === "Tâches" || active.kind === "Dossiers") &&
+                  !projectOnly && (
+                    <Work
+                      key={"work-" + (team?.id || index) + active.id}
+                      storageKey={JSON.stringify([
+                        "sawda-clock",
+                        user,
+                        team?.id || index,
+                        active.id,
+                      ])}
+                      user={user}
+                      team={team}
+                      row={active}
+                      pending={pending}
+                      canEdit={write && !active.archived}
+                      save={(entry, after) => {
+                        const event = {
+                          ...entry,
+                          actor: self,
+                          date:
+                            today(s.zone) +
+                            " " +
+                            new Date().toLocaleTimeString("fr-FR", {
+                              timeZone: s.zone,
+                            }),
+                        };
+                        void commit(
+                          {
+                            ...s,
+                            rows: s.rows.map((r) =>
+                              r.id === active.id
+                                ? { ...r, history: [event, ...r.history] }
+                                : r,
+                            ),
+                          },
+                          after,
+                        );
+                      }}
+                    />
+                  )}
                 <h3>Historique</h3>
                 {write && !projectOnly && (
                   <form
@@ -1585,14 +1746,16 @@ export default function App({
                     <button className="primary">Consigner</button>
                   </form>
                 )}
-                {active.history.map((h, i) => (
-                  <p key={i}>
-                    <small>
-                      {h.date} · {h.type}
-                    </small>
-                    {h.text}
-                  </p>
-                ))}
+                {active.history
+                  .filter((h) => !["Temps", "Commentaire"].includes(h.type))
+                  .map((h, i) => (
+                    <p key={i}>
+                      <small>
+                        {h.date} · {h.type}
+                      </small>
+                      {h.text}
+                    </p>
+                  ))}
               </>
             ) : modal === "csv" ? (
               <>
@@ -1728,6 +1891,14 @@ export default function App({
                       </>
                     ) : (
                       <>
+                        <label>
+                          Début
+                          <input
+                            type="date"
+                            name="start"
+                            defaultValue={edit.start}
+                          />
+                        </label>
                         <label>
                           Échéance
                           <input

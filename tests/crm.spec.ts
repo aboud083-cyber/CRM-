@@ -352,3 +352,47 @@ test("Tâches par projet et filtre multiple du calendrier", async ({ page }) => 
   await click("Refonte du site web");
   await expect(agenda).not.toContainText("Recette fonctionnelle");
 });
+for (const width of [390, 1440])
+  test("Gantt, commentaires et temps " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 960 });
+    await page.goto("/");
+    const click = (name: string) =>
+      page.getByRole("button", { name, exact: true }).click();
+    if (width === 390) await click("Menu");
+    await click("Projets");
+    await click("Gantt");
+    await expect(page.locator(".dates span")).toHaveCount(14);
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
+    await page.screenshot({
+      path: "/tmp/planning-" + width + ".png",
+      animations: "disabled",
+    });
+    await page.getByLabel("Période du Gantt").selectOption("7");
+    await expect(page.locator(".dates span")).toHaveCount(7);
+    await page.getByLabel("Projet du Gantt").selectOption("p0");
+    await expect(page.locator(".subtask")).toHaveCount(1);
+    await page.locator(".subtask .periodBar").click();
+    await page.getByLabel("Temps en minutes").fill("45");
+    await click("Ajouter du temps");
+    await expect(page.locator(".workLog h3").first()).toContainText("00:45:00");
+    await page
+      .getByLabel("Commentaire", { exact: true })
+      .fill("Validation reçue");
+    await click("Commenter");
+    await expect(page.locator(".workLog")).toContainText("Validation reçue");
+    await click("Fermer");
+    await page
+      .locator(".trackLabel")
+      .first()
+      .getByText("Refonte du site web")
+      .click();
+    await expect(page.getByText("Temps cumulé · 00:45:00")).toBeVisible();
+    await click("Modifier");
+    await page.locator("[name=start]").fill("2035-02-10");
+    await page.locator("[name=due]").fill("2035-02-01");
+    await click("Enregistrer");
+    await expect(page.getByRole("alert")).toContainText("date de début");
+    await page.locator("[name=start]").fill("2035-01-20");
+    await click("Enregistrer");
+    await expect(page.locator("dialog")).toHaveCount(0);
+  });

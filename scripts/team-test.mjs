@@ -245,6 +245,49 @@ assert.equal((await call(3, "load")).role, "developer");
 console.log(
   "Accès propriétaire, essais, cadeaux, retours et suspensions vérifiés",
 );
+await pg.exec("reset role");
+const planning = fs.readFileSync(
+  "supabase/migrations/008_planning.sql",
+  "utf8",
+);
+await pg.exec(planning);
+await pg.exec(planning);
+await pg.exec("set role authenticated");
+const issued = await call(1, "invite", {
+  role: "reader",
+  email: "tester@example.com",
+});
+const firstCode = issued.pending[0].passcode;
+const replaced = await call(1, "invite", {
+  role: "reader",
+  email: "tester@example.com",
+});
+const incoming = (await call(6, "list")).invites[0];
+assert.ok(firstCode && firstCode !== replaced.pending[0].passcode);
+assert.equal(incoming.passcode, undefined);
+await assert.rejects(call(6, "accept", { id: incoming.id }), /Code/);
+await assert.rejects(
+  call(6, "accept", { id: incoming.id, passcode: firstCode }),
+  /Code/,
+);
+assert.equal(
+  (
+    await call(6, "accept", {
+      id: incoming.id,
+      passcode: replaced.pending[0].passcode,
+    })
+  ).role,
+  "reader",
+);
+const work = await call(3, "load");
+work.doc.rows.find((x) => x.id === "t").start = "2026-03-01";
+const edited = await call(3, "save", work);
+edited.doc.rows.find((x) => x.id === "t").start = "2026-03-04";
+assert.equal(
+  (await call(3, "save", edited)).doc.rows.find((x) => x.id === "t").start,
+  "2026-03-04",
+);
+console.log("Codes privés, rotation et planning développeur vérifiés");
 if (process.argv.includes("--browser"))
   await (await import("./team-browser.mjs")).testBrowser(pg, uid);
 await pg.close();

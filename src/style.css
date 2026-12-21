@@ -1574,3 +1574,35 @@ body:not(.day) [data-accent]{background:var(--bg);min-height:100vh}
 .days button {height:92px;grid-template-columns:minmax(0,1fr);overflow:hidden}
 .event-name {width:92%;font-size:11px;line-height:16px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--hot);background:var(--glass);border-radius:4px}
 @media(max-width:600px){.days button{height:82px}.event-name{font-size:10px}}
+.planning{min-width:0;margin-top:20px}
+.planning .switches{gap:7px}
+.planning select{width:auto;max-width:100%}
+.timeline{overflow:auto;max-height:68vh;border:1px solid var(--edge);border-radius:16px;margin-top:18px;isolation:isolate}
+.trackRow{display:grid;grid-template-columns:200px minmax(0,1fr);background:var(--glass);border-bottom:1px solid var(--edge)}
+.trackRow:first-child{position:sticky;top:0;background:var(--panel);z-index:3}
+.trackRow>strong,.trackLabel{position:sticky;left:0;display:flex;align-items:center;background:var(--panel);z-index:2;min-width:0;padding:6px}
+.trackLabel button,.lane button{background:transparent;border:0;padding:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;text-align:left}
+.trackLabel button:first-child:not(:only-child){flex-shrink:0;color:var(--hot)}
+.trackLabel small{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.subtask .trackLabel{padding-left:22px;font-size:12px}
+.subtask{background:transparent}
+.lane,.dates{display:flex;position:relative;min-height:55px;align-items:stretch}
+.dates span,.lane span{flex:1;border-left:1px solid var(--edge);text-align:center;font-size:12px;padding:8px 0}
+.todayCell{background:color-mix(in srgb,var(--hot) 13%,transparent);color:var(--hot);font-weight:bold}
+.lane button.periodBar{position:absolute;top:12px;bottom:12px;border-radius:8px;background:var(--hot);color:var(--panel);font-weight:bold;font-size:11px}
+.subtask .lane button.periodBar{background:#89bff6;color:#102537}
+.lane button.periodBar.finished{background:#87d4ad;color:#123426}
+.lane button.periodBar.behind{background:#ffab87;color:#412116}
+.lane button.jump{color:var(--muted);font-size:12px;position:absolute;left:8px;top:11px}
+.teamSync{text-align:right;margin-bottom:8px}
+.teamSync button{font-size:12px}
+.workLog{margin:18px 0;padding:16px}
+.workLog form{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.workLog form input,.workLog form select{flex:1;min-width:100px}
+.workLog textarea{width:100%;min-height:80px}
+.workLog p{overflow-wrap:anywhere;white-space:pre-wrap}
+.workLog small{display:block}
+.workLog b{color:var(--hot)}
+@media(max-width:600px){.trackRow{grid-template-columns:135px minmax(0,1fr)}.planning .switches strong{font-size:11px}.trackLabel button{font-size:11px}}
+.projectViews{gap:4px;padding:4px;background:var(--glass);border-radius:14px}
+.projectViews button[aria-pressed=true]{color:var(--panel);background:var(--hot)}
