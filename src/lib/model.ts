@@ -1,6 +1,7 @@
 import type { Bill } from "./ledger";
 export type Kind = "Contacts" | "Organisations" | "Dossiers" | "Tâches";
 export type Row = {
+  ticket?: "Nouveau" | "En cours" | "En attente";
   heat?: "Froid" | "Tiède" | "Chaud";
   bills?: Bill[];
   id: string;

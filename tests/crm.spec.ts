@@ -476,3 +476,74 @@ for (const width of [390, 1440])
     await page.locator(".flowTask").first().click();
     await expect(page.locator("dialog")).toContainText("Appeler le prospect");
   });
+
+for (const width of [390, 1440])
+  test("Client 360, tickets et prévisions " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 960 });
+    await page.goto("/");
+    const btn = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const nav = async (name: string) => {
+      if (width === 390) await page.locator(".mobile").click();
+      await btn(name).click();
+    };
+    const snap = async (name: string) => {
+      if (name === "simulation")
+        await page
+          .locator(".projection")
+          .evaluate((e) => e.scrollIntoView({ block: "start" }));
+      else await page.evaluate(() => window.scrollTo(0, 0));
+      expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
+      await page.screenshot({
+        path: "/tmp/" + name + "-" + width + ".png",
+        animations: "disabled",
+      });
+    };
+    await nav("Contacts");
+    await page.getByText("Camille Laurent", { exact: true }).click();
+    await expect(page.locator(".customer")).toContainText("Relancer le devis");
+    await btn("+ Ticket").click();
+    await page
+      .locator("dialog input[name=name]")
+      .fill("Accès à l’espace client");
+    await page
+      .getByLabel("Description", { exact: true })
+      .fill("Invitation expirée");
+    await page.getByLabel("Urgent", { exact: true }).check();
+    await btn("Enregistrer").click();
+    await nav("Tickets");
+    const status = page.getByLabel("Statut · Accès à l’espace client");
+    await status.selectOption("En cours");
+    await expect(status).toHaveValue("En cours");
+    await snap("support");
+    await page.getByLabel("Rechercher un ticket").fill("acces");
+    await expect(status).toBeVisible();
+    await page.getByLabel("Rechercher un ticket").fill("");
+    await nav("Calendrier");
+    await expect(
+      page.getByText(/Accès à l’espace client/).first(),
+    ).toBeVisible();
+    await nav("Tickets");
+    await status.selectOption("Résolu");
+    await page.getByRole("button", { name: /Résolus 1/ }).click();
+    await status.selectOption("En attente");
+    await page.reload();
+    await nav("Contacts");
+    await page.getByText("Camille Laurent", { exact: true }).click();
+    await btn("Tickets · 1").click();
+    await expect(page.locator(".customer")).toContainText("En attente");
+    await snap("client");
+    await page.locator(".customer .cxItem").click();
+    await expect(page.locator("dialog")).toContainText("Invitation expirée");
+    await btn("Fermer").click();
+    await nav("Pilotage");
+    await page.locator(".projection input").fill("25");
+    await expect(page.locator(".projection")).toContainText("+25 points");
+    await page.locator(".projection").scrollIntoViewIfNeeded();
+    await snap("simulation");
+    await page
+      .locator(".projection")
+      .getByRole("button", { name: "Réinitialiser" })
+      .click();
+    await expect(page.locator(".projection input")).toHaveValue("0");
+  });

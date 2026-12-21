@@ -298,6 +298,12 @@ export async function testBrowser(pg, uid) {
       .locator(".flowTask")
       .getByText(/Premier échange · Partagé/)
       .waitFor();
+    await click(admin, "Contacts");
+    await admin.getByText("Partagé", { exact: true }).click();
+    await click(admin, "+ Ticket");
+    await admin.locator("dialog input[name=name]").fill("Incident partagé");
+    await click(admin, "Enregistrer");
+    await admin.locator("dialog").waitFor({ state: "hidden" });
     await click(admin, "Projets");
     await click(admin, "Ajouter un projet");
     await admin.getByLabel("Nom", { exact: true }).fill("Chantier commun");
@@ -322,6 +328,11 @@ export async function testBrowser(pg, uid) {
           (el) => el.textContent === "Actualiser l’espace",
         )?.disabled,
     );
+    await click(reader, "Tickets");
+    const status = reader.getByLabel("Statut · Incident partagé");
+    await status.waitFor();
+    assert.ok(await status.isDisabled());
+    assert.equal(await reader.getByText("Nouveau ticket").count(), 0);
     await click(reader, "Notifications");
     await reader.getByText(/Mention ·/).waitFor();
     await reader
@@ -345,7 +356,7 @@ export async function testBrowser(pg, uid) {
       await dev
         .locator("nav")
         .getByText(
-          /Équipes|Finances|Performance|Abonnement|Pilotage|Automatisations/,
+          /Équipes|Finances|Performance|Abonnement|Pilotage|Automatisations|Tickets/,
         )
         .count(),
       0,

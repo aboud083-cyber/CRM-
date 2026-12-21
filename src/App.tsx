@@ -1,3 +1,5 @@
+import { Customer, Support } from "./Client";
+import { statusOf } from "./lib/client";
 import { Gantt, Work } from "./Planning";
 import { duration, seconds, groupTasks } from "./lib/planning";
 import { Feedback } from "./Owner";
@@ -17,7 +19,7 @@ import {
 import { Documents, Compose, Messages, type Remote } from "./Tools";
 import { Finance } from "./Finance";
 import { Wallet, Mail, UsersRound } from "lucide-react";
-import { ListFilter, Bell, Workflow } from "lucide-react";
+import { ListFilter, Bell, Headphones, Workflow } from "lucide-react";
 import { Pilot, Brief, Inbox } from "./Pilot";
 import { Flows } from "./Flows";
 import { runFlows } from "./lib/flows";
@@ -79,6 +81,7 @@ const pages = [
   "Pilotage",
   "Activité",
   "Automatisations",
+  "Tickets",
 ];
 const icons = [
   LayoutDashboard,
@@ -98,6 +101,7 @@ const icons = [
   ChartSpline,
   History,
   Workflow,
+  Headphones,
 ];
 const date = (d: string, full = false) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
@@ -266,14 +270,15 @@ export default function App({
     G("");
     J("");
   }
-  function add(k: Kind, link?: string, appointment?: string) {
+  function add(k: Kind, link?: string, appointment?: string, ticket = false) {
     if (!write || (developer && k !== "Tâches")) return;
     close();
     E({
       id: id(),
       kind: k,
       name: "",
-      owner: self,
+      owner: ticket && link ? by(link)?.owner || self : self,
+      ticket: ticket ? "Nouveau" : undefined,
       created: d,
       link,
       history: [],
@@ -435,6 +440,10 @@ export default function App({
       if (r.start && r.due && r.start > r.due)
         return H("La date de début doit précéder ou égaler l’échéance.");
       if (r.time && !r.due) return H("Date du rendez-vous requise.");
+      if (r.ticket && (!r.link || !r.due))
+        return H("Client ou projet et échéance requis.");
+      if (r.ticket && !by(r.id))
+        return update(r, v("description") || "Ticket ouvert", "Ticket");
       return update(r, by(r.id) ? "Fiche modifiée" : "Création");
     }
     const stages = s.stages.map((_, i) => v("stage" + i));
@@ -618,6 +627,7 @@ export default function App({
           )}
           <small>
             {[
+              r.ticket ? "Ticket · " + statusOf(r) : null,
               r.time,
               r.kind === "Dossiers"
                 ? (childrenByProject.get(r.id) || []).filter((t) => t.done)
@@ -884,7 +894,7 @@ export default function App({
           </label>
         )}
         <nav>
-          {[0, 3, 4, 6, 8, 13, 1, 2, 11, 16, 7, 14, 12, 10, 15, 5]
+          {[0, 3, 4, 6, 8, 13, 1, 2, 11, 17, 16, 7, 14, 12, 10, 15, 5]
             .filter(
               (i) =>
                 (!developer || [0, 3, 4, 6, 5].includes(i)) &&
@@ -1164,8 +1174,20 @@ export default function App({
           </>
         ) : page === 13 ? (
           <Prospects s={s} day={d} show={show} />
-        ) : page === 14 ? (
+        ) : page === 17 && !developer ? (
+          <Support
+            key={team?.id || index}
+            s={s}
+            day={d}
+            show={show}
+            pending={pending}
+            write={write}
+            add={() => add("Tâches", undefined, undefined, true)}
+            change={update}
+          />
+        ) : page === 14 && manage ? (
           <Intelligence
+            show={show}
             s={s}
             day={d}
             admin={admin}
@@ -1588,7 +1610,7 @@ export default function App({
                     (edit
                       ? (edit.name ? "Modifier" : "Ajouter") +
                         " · " +
-                        singular[editing!]
+                        (edit.ticket ? "ticket" : singular[editing!])
                       : modal === "space"
                         ? "Nouvel espace"
                         : "Importer un CSV")}
@@ -1651,6 +1673,23 @@ export default function App({
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                {active.ticket && (
+                  <p>
+                    Ticket · {statusOf(active)} {active.high && "· Urgent"}
+                  </p>
+                )}
+                {!active.archived &&
+                  (active.kind === "Contacts" ||
+                    active.kind === "Organisations") && (
+                    <Customer
+                      key={"customer-" + active.id}
+                      s={s}
+                      root={active}
+                      day={d}
+                      financial={manage}
+                      show={show}
+                    />
+                  )}
                 {manage && (
                   <Attachments
                     lock={lock}
@@ -1718,6 +1757,17 @@ export default function App({
                         Terminer
                       </button>
                     )}
+                    {!developer &&
+                      !active.archived &&
+                      active.kind !== "Tâches" && (
+                        <button
+                          onClick={() =>
+                            add("Tâches", active.id, undefined, true)
+                          }
+                        >
+                          + Ticket
+                        </button>
+                      )}
                     {active.kind !== "Tâches" && active.kind !== "Dossiers" && (
                       <button onClick={() => add("Tâches", active.id)}>
                         + Tâche
@@ -1769,7 +1819,12 @@ export default function App({
                     )}
                   </section>
                 ) : (
-                  rows.filter((r) => r.link === active.id).map((r) => line(r))
+                  rows
+                    .filter(
+                      (r) =>
+                        r.link === active.id && (active.archived || !r.ticket),
+                    )
+                    .map((r) => line(r))
                 )}
                 {manage && !active.archived && active.kind === "Dossiers" && (
                   <Documents
@@ -2004,10 +2059,32 @@ export default function App({
                       Étiquette
                       <input name="tag" defaultValue={edit.tag} />
                     </label>
+                    {edit.ticket && (
+                      <>
+                        {!by(edit.id) && (
+                          <label>
+                            Description
+                            <textarea name="description" maxLength={2000} />
+                          </label>
+                        )}
+                        <label>
+                          <input
+                            type="checkbox"
+                            name="high"
+                            defaultChecked={edit.high}
+                          />{" "}
+                          Urgent
+                        </label>
+                      </>
+                    )}
                     {editing !== 1 && (
                       <label>
                         {editing === 3 ? "Projet ou fiche liée" : "Fiche liée"}
-                        <select name="link" defaultValue={edit.link || ""}>
+                        <select
+                          required={!!edit.ticket}
+                          name="link"
+                          defaultValue={edit.link || ""}
+                        >
                           <option value="">Aucune</option>
                           {s.rows
                             .filter(
@@ -2074,6 +2151,7 @@ export default function App({
                           <input
                             type="date"
                             name="due"
+                            required={!!edit.ticket}
                             defaultValue={edit.due}
                           />
                         </label>

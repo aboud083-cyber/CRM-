@@ -1641,3 +1641,23 @@ body:not(.day) [data-accent]{background:var(--bg);min-height:100vh}
 .flowRule button:first-child{margin-right:auto}
 .flowTask{width:100%}
 @media(max-width:800px){.flows form.flowGrid{grid-template-columns:minmax(0,1fr)}.flowPreview{position:static}.flows section{padding:15px}.flowTemplates button{padding:12px}}
+
+.customer{padding:14px;margin:12px 0;background:var(--glass);border:1px solid var(--edge);border-radius:16px}
+.customer .bar{flex-wrap:wrap}
+.customer .switches{display:flex;flex-wrap:wrap;margin:8px 0 12px;gap:6px}
+.customer .switches button{font-size:12px;padding:7px 10px}
+.cxItem{display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;gap:10px;padding:13px 4px;border-bottom:1px solid var(--edge);border-radius:0}
+.cxItem span,.support button span{min-width:0;overflow-wrap:anywhere}
+.cxItem small,.support small{display:block;color:var(--muted);margin-top:4px}
+.cxItem b,.customer .bar b,.projection strong,.cxItem svg{color:var(--hot)}
+.cxItem:disabled{opacity:1;cursor:default}
+.support .flowRule select,.projection select{width:auto;max-width:100%}
+.support .flowRule button{text-align:left}
+.projection{margin:18px 0}
+.projection h2 svg{vertical-align:middle;color:var(--hot)}
+.projection .tiles{margin:16px 0}
+.projection .slip strong{display:block;font-size:20px;overflow-wrap:anywhere}
+.projection input[type=range],.cxItem progress{accent-color:var(--hot);width:100%;padding:0}
+.cxItem progress{height:5px}
+.projection .cxItem span{flex:1}
+@media(max-width:600px){.support .flowRule button{width:100%}.customer{padding:11px}.projection .tiles{grid-template-columns:1fr}.projection .slip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}}

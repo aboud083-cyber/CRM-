@@ -1,3 +1,4 @@
+import { Forecast } from "./Client";
 import { useState } from "react";
 import { leads, report, stages, whatsapp } from "./lib/growth";
 import { money } from "./lib/ledger";
@@ -140,6 +141,7 @@ export function Reach({
   );
 }
 export function Intelligence({
+  show,
   s,
   day,
   admin,
@@ -148,6 +150,7 @@ export function Intelligence({
   s: Space;
   day: string;
   admin: boolean;
+  show: (r: Row) => void;
   save: (s: Space) => void;
 }) {
   const [m, M] = useState(day.slice(0, 7)),
@@ -228,6 +231,7 @@ export function Intelligence({
           ))}
         </div>
       </section>
+      <Forecast s={s} month={m} show={show} />
       <section>
         <h2>Classement · {m}</h2>
         {owners.map(({ owner, value, goal }, i) => (

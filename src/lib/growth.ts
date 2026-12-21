@@ -1,3 +1,4 @@
+import { projection } from "./client";
 import { shift, type Space, type Row } from "./model";
 export const stages = ["Froid", "Tiède", "Chaud"] as const;
 export function lastTouch(r: Row) {
@@ -73,20 +74,7 @@ export function report(s: Space, m: string) {
       goal: s.goals?.[m]?.[owner] || 0,
     }))
     .sort((a, b) => b.value - a.value);
-  const pipeline = deals.filter(
-    (r) => (r.stage ?? 0) < s.stages.length - 2 && r.due?.startsWith(m),
-  );
-  const forecast =
-    signed(m) +
-    pipeline.reduce(
-      (v, r) =>
-        v +
-        Math.round(
-          ((r.amount || 0) * 100 * ((r.stage ?? 0) + 1)) /
-            (s.stages.length - 1),
-        ),
-      0,
-    );
+  const forecast = projection(s, m).total;
   return { signed, owners, forecast };
 }
 export function whatsapp(phone: string, text: string) {
