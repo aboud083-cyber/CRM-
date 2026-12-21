@@ -177,3 +177,19 @@ La liste affiche la température du contact et le score calculé par Prospection
 Une vue conserve la recherche, le responsable, le segment et le tri dans ce navigateur pour le compte, l’espace et le rôle actifs. Les résultats se mettent à jour avec les fiches. Pour sauvegarder une vue sur un ordinateur partagé, éviter les données sensibles dans les recherches.
 
 Cocher jusqu’à 50 contacts affichés, choisir la date puis valider. Chaque tâche reprend le responsable du contact et paraît dans le calendrier. Aucun message n’est envoyé. Les tâches terminées ou archivées libèrent le contact pour une autre relance.
+
+### Automatisations
+
+Dans un espace privé ou comme administrateur d’équipe, ouvrir **Automatisations** puis choisir un modèle. L’aperçu affiche les tâches à créer dès l’activation. Les tâches sont liées à la fiche et attribuées à son responsable. La date d’échéance est calculée en jours calendaires à partir de l’exécution dans le fuseau de l’espace. Aucun e-mail ou SMS n’est envoyé.
+
+| Déclencheur | Fréquence pour une même règle |
+| --- | --- |
+| Score minimum | Une fois par contact atteignant le seuil, y compris les contacts déjà qualifiés |
+| Inactivité | Une fois par date de dernier échange, ou de création si aucun échange |
+| Nouveau contact | Une fois par contact créé à partir du jour choisi par le modèle, jour inclus |
+| Étape du projet | Une fois par projet et par étape sélectionnée, projets déjà dans cette étape inclus |
+| Retard | Une fois par échéance dépassée d’un projet ouvert |
+
+Les règles ignorent les archives et les oppositions directes ou héritées. « Sans tâche ouverte » porte sur les tâches directement liées à la fiche. Les relances historiques des paramètres passent en premier, puis les règles dans leur ordre d’ajout. Au-delà de 100 tâches candidates pour une règle, le lot entier est bloqué. Restreindre la sélection avec une étiquette ou un seuil. Suspendre ou supprimer une règle conserve les tâches déjà créées.
+
+Le moteur tourne dans le navigateur à l’ouverture, à la synchronisation des données et aux enregistrements de l’espace actif par un administrateur ou un responsable. Si personne n’a le CRM ouvert, le prochain passage évalue l’état courant. Une étape intermédiaire déjà quittée peut donc être ignorée. L’historique présente jusqu’à 100 tâches par sélection. Les règles sont enregistrées dans le document de l’espace. Éviter les secrets dans les intitulés, visibles des membres ayant accès aux données correspondantes.

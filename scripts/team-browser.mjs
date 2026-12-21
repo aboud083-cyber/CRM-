@@ -280,6 +280,24 @@ export async function testBrowser(pg, uid) {
     await click(reader, "Contacts");
     await reader.getByText("Partagé", { exact: true }).waitFor();
     assert.equal(await reader.getByText("Ajouter un contact").count(), 0);
+    assert.equal(
+      await reader.getByRole("button", { name: "Automatisations" }).count(),
+      0,
+    );
+    await click(admin, "Automatisations");
+    await click(admin, "Nouvelle règle");
+    await admin
+      .getByRole("combobox", { name: "Quand" })
+      .selectOption("created");
+    await admin
+      .locator(".flowMatches")
+      .getByText(/Premier échange · Partagé/)
+      .waitFor();
+    await click(admin, "Activer la règle");
+    await admin
+      .locator(".flowTask")
+      .getByText(/Premier échange · Partagé/)
+      .waitFor();
     await click(admin, "Projets");
     await click(admin, "Ajouter un projet");
     await admin.getByLabel("Nom", { exact: true }).fill("Chantier commun");
@@ -326,7 +344,9 @@ export async function testBrowser(pg, uid) {
     assert.equal(
       await dev
         .locator("nav")
-        .getByText(/Équipes|Finances|Performance|Abonnement|Pilotage/)
+        .getByText(
+          /Équipes|Finances|Performance|Abonnement|Pilotage|Automatisations/,
+        )
         .count(),
       0,
     );

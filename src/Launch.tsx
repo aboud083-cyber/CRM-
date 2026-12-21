@@ -17,16 +17,16 @@ const languages = ["Français", "English", "Español", "Português", "العرب
 const codes = ["fr", "en", "es", "pt", "ar"];
 const pages = [
   [],
-  "Today|Contacts|Organizations|Projects|Tasks|Settings|Calendar|Performance|Follow-up|Notifications|Teams|Messages|Finance|Prospecting|Insights|Activity".split(
+  "Today|Contacts|Organizations|Projects|Tasks|Settings|Calendar|Performance|Follow-up|Notifications|Teams|Messages|Finance|Prospecting|Insights|Activity|Automations".split(
     "|",
   ),
-  "Hoy|Contactos|Organizaciones|Proyectos|Tareas|Ajustes|Calendario|Rendimiento|Seguimiento|Notificaciones|Equipos|Mensajes|Finanzas|Prospección|Análisis|Actividad".split(
+  "Hoy|Contactos|Organizaciones|Proyectos|Tareas|Ajustes|Calendario|Rendimiento|Seguimiento|Notificaciones|Equipos|Mensajes|Finanzas|Prospección|Análisis|Actividad|Automatizaciones".split(
     "|",
   ),
-  "Hoje|Contatos|Organizações|Projetos|Tarefas|Configurações|Calendário|Desempenho|Acompanhamento|Notificações|Equipes|Mensagens|Finanças|Prospecção|Análise|Atividade".split(
+  "Hoje|Contatos|Organizações|Projetos|Tarefas|Configurações|Calendário|Desempenho|Acompanhamento|Notificações|Equipes|Mensagens|Finanças|Prospecção|Análise|Atividade|Automações".split(
     "|",
   ),
-  "اليوم|جهات الاتصال|المؤسسات|المشاريع|المهام|الإعدادات|التقويم|الأداء|المتابعة|الإشعارات|الفرق|الرسائل|المالية|العملاء المحتملون|التحليلات|النشاط".split(
+  "اليوم|جهات الاتصال|المؤسسات|المشاريع|المهام|الإعدادات|التقويم|الأداء|المتابعة|الإشعارات|الفرق|الرسائل|المالية|العملاء المحتملون|التحليلات|النشاط|الأتمتة".split(
     "|",
   ),
 ];

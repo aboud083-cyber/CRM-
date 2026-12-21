@@ -436,3 +436,43 @@ for (const width of [390, 1440])
     await page.getByLabel("Supprimer la vue Suivi client").click();
     await expect(btn("Suivi client")).toHaveCount(0);
   });
+
+for (const width of [390, 1440])
+  test("Automatisations " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 960 });
+    await page.goto("/");
+    const btn = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const open = async () => {
+      if (width === 390) await page.locator(".mobile").click();
+      await btn("Automatisations").click();
+    };
+    await open();
+    await btn("Nouvelle règle").click();
+    await expect(page.locator(".flowMatches b")).toHaveCount(6);
+    await page.getByLabel("Score minimum").fill("99");
+    await expect(page.locator(".flowMatches b")).toHaveCount(0);
+    await page.getByLabel("Score minimum").fill("60");
+    await page.getByLabel("Délai en jours").fill("3");
+    await page.getByLabel("Délai en jours").blur();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
+    await page.screenshot({
+      path: "/tmp/flow-" + width + ".png",
+      fullPage: true,
+      animations: "disabled",
+    });
+    await btn("Activer la règle").click();
+    await expect(page.locator(".flowTask")).toHaveCount(6);
+    await btn("Suspendre").click();
+    await page.reload();
+    await open();
+    await btn("Réactiver").click();
+    await expect(page.locator(".flowPreview strong")).toHaveText(
+      "0 tâche à créer",
+    );
+    await btn("Activer la règle").click();
+    await expect(page.locator(".flowTask")).toHaveCount(6);
+    await page.locator(".flowTask").first().click();
+    await expect(page.locator("dialog")).toContainText("Appeler le prospect");
+  });

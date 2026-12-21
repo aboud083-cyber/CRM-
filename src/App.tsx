@@ -17,9 +17,11 @@ import {
 import { Documents, Compose, Messages, type Remote } from "./Tools";
 import { Finance } from "./Finance";
 import { Wallet, Mail, UsersRound } from "lucide-react";
-import { ListFilter, Bell } from "lucide-react";
+import { ListFilter, Bell, Workflow } from "lucide-react";
 import { Pilot, Brief, Inbox } from "./Pilot";
-import { automate, notices, restricted } from "./lib/pilot";
+import { Flows } from "./Flows";
+import { runFlows } from "./lib/flows";
+import { notices, restricted } from "./lib/pilot";
 import { Segments } from "./Segments";
 import { contactIndex, segmentRows } from "./lib/segments";
 import { useMemo, useRef } from "react";
@@ -76,6 +78,7 @@ const pages = [
   "Prospection",
   "Pilotage",
   "Activité",
+  "Automatisations",
 ];
 const icons = [
   LayoutDashboard,
@@ -94,6 +97,7 @@ const icons = [
   Radar,
   ChartSpline,
   History,
+  Workflow,
 ];
 const date = (d: string, full = false) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
@@ -280,7 +284,7 @@ export default function App({
   }
   async function commit(next: Space, after = close, newSpace = false) {
     if (pending || !write) return;
-    if (manage) next = automate(next, today(next.zone));
+    if (manage) next = runFlows(next, today(next.zone));
     W(true);
     H("");
     try {
@@ -803,12 +807,12 @@ export default function App({
       !error &&
       manage &&
       page !== 10 &&
-      (s.overdueRule || s.idleDays)
+      (s.overdueRule || s.idleDays || s.workflows?.length)
     ) {
-      const next = automate(s, d);
+      const next = runFlows(s, d);
       if (next !== s) void commit(next, () => {});
     }
-  }, [s, d, pending, popup, error]);
+  }, [s, d, pending, popup, error, manage, page]);
   useEffect(() => {
     if (popup) {
       const el = document.querySelector("dialog");
@@ -880,11 +884,12 @@ export default function App({
           </label>
         )}
         <nav>
-          {[0, 3, 4, 6, 8, 13, 1, 2, 11, 7, 14, 12, 10, 15, 5]
+          {[0, 3, 4, 6, 8, 13, 1, 2, 11, 16, 7, 14, 12, 10, 15, 5]
             .filter(
               (i) =>
                 (!developer || [0, 3, 4, 6, 5].includes(i)) &&
                 (![7, 12, 14].includes(i) || manage) &&
+                (i !== 16 || admin) &&
                 (i !== 8 || write),
             )
             .map((i) => {
@@ -1165,6 +1170,15 @@ export default function App({
             day={d}
             admin={admin}
             save={(next) => commit(next)}
+          />
+        ) : page === 16 && admin ? (
+          <Flows
+            key={team?.id || index}
+            s={s}
+            day={d}
+            save={commit}
+            show={show}
+            pending={pending}
           />
         ) : page === 15 ? (
           <Activity s={s} day={d} admin={admin} show={show} />

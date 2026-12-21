@@ -36,6 +36,7 @@ export type Row = {
   }[];
 };
 export type Space = {
+  workflows?: import("./flows").Flow[];
   name: string;
   zone: string;
   brand?: { accent: string; logo?: string };
