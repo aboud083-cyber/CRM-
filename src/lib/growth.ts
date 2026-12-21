@@ -18,6 +18,8 @@ export function lastTouch(r: Row) {
   );
 }
 export function leads(s: Space, d: string) {
+  const cutoff = shift(d, -(s.idleDays || 30)),
+    recent = shift(d, -7);
   const deals = new Map<string, number>();
   for (const x of s.rows)
     if (
@@ -31,14 +33,14 @@ export function leads(s: Space, d: string) {
     .filter((r) => !r.archived && r.kind === "Contacts")
     .map((r) => {
       const last = lastTouch(r),
-        inactive = last <= shift(d, -(s.idleDays || 30)),
+        inactive = last <= cutoff,
         count = deals.get(r.id) || 0;
       const score =
         (r.email ? 10 : 0) +
         (r.phone ? 10 : 0) +
         (count ? 35 : 0) +
         (r.high ? 15 : 0) +
-        (last >= shift(d, -7) ? 30 : inactive ? 0 : 15);
+        (last >= recent ? 30 : inactive ? 0 : 15);
       return {
         r,
         last,

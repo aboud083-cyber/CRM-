@@ -20,7 +20,9 @@ import { Wallet, Mail, UsersRound } from "lucide-react";
 import { ListFilter, Bell } from "lucide-react";
 import { Pilot, Brief, Inbox } from "./Pilot";
 import { automate, notices, restricted } from "./lib/pilot";
-import { useRef } from "react";
+import { Segments } from "./Segments";
+import { contactIndex, segmentRows } from "./lib/segments";
+import { useMemo, useRef } from "react";
 import { Analytics, Calendar } from "./Views";
 import { matchOrganizations } from "./lib/model";
 import Horizon from "./Horizon";
@@ -166,9 +168,15 @@ export default function App({
     write = role !== "reader",
     manage = admin || role === "manager";
   const self = team?.members.find((m) => m.id === user)?.email ?? "Moi";
-  const s = team ? displayTeam(team) : spaces[index],
+  const s = useMemo(
+      () => (team ? displayTeam(team) : spaces[index]),
+      [team, spaces, index],
+    ),
     d = today(s.zone),
-    { rows, tasks, open, overdue, due, missing, ranked } = summary(s, d);
+    { rows, tasks, open, overdue, due, missing, ranked } = useMemo(
+      () => summary(s, d),
+      [s, d],
+    );
   useEffect(() => {
     const timer = setInterval(() => T(tick + 1), 60000);
     return () => clearInterval(timer);
@@ -221,8 +229,8 @@ export default function App({
       window.removeEventListener("focus", check);
     };
   }, [team, request, pending, edit, detail, modal, sending, page]);
-  const childrenByProject = groupTasks(rows);
-  const lookup = new Map(s.rows.map((r) => [r.id, r]));
+  const childrenByProject = useMemo(() => groupTasks(rows), [rows]);
+  const lookup = useMemo(() => new Map(s.rows.map((r) => [r.id, r])), [s]);
   const by = (key?: string) => (key ? lookup.get(key) : undefined);
   const active = by(detail);
   const kind = kinds[page - 1];
@@ -241,7 +249,9 @@ export default function App({
       timeline(false);
       K(false);
     }
-    L(50);
+    resetList();
+    segmentTo("all");
+    sortTo("");
     close();
     if (p === 5) settingsTab("personal");
     P(p);
@@ -452,22 +462,91 @@ export default function App({
     Archives: s.rows.filter((r) => r.kind === kind && r.archived),
   };
   const [limit, L] = useState(50);
-  const visible = (
-    filter ? groups[filter] : rows.filter((r) => r.kind === kind)
-  ).filter(
+  const [segment, segmentTo] = useState("all"),
+    [sort, sortTo] = useState(""),
+    [selected, pick] = useState<string[]>([]);
+  function resetList() {
+    L(50);
+    pick([]);
+    J("");
+  }
+  const contacts = page === 1 && !filter;
+  const indexKey = personalKey(
+    "sawda-views:" + (team?.id ?? index) + ":" + role,
+  );
+  const scores = useMemo(
+    () =>
+      contacts
+        ? contactIndex(s, d, lookup)
+        : (new Map() as ReturnType<typeof contactIndex>),
+    [contacts, s, d, lookup],
+  );
+  const searchable = useMemo(
+    () =>
+      new Map(
+        s.rows.map((r) => [
+          r.id,
+          norm(
+            [
+              r.name,
+              r.email,
+              r.phone,
+              r.tag,
+              r.owner,
+              lookup.get(r.link || "")?.name,
+            ].join(" "),
+          ),
+        ]),
+      ),
+    [s, lookup],
+  );
+  const term = norm(search.trim());
+  const filtered = (filter ? groups[filter] : rows).filter(
     (r) =>
+      (filter || r.kind === kind) &&
       (!owner || r.owner === owner) &&
       (!stage || String(r.stage) === stage) &&
-      norm(
-        [r.name, r.email, r.phone, r.tag, r.owner, by(r.link)?.name].join(" "),
-      ).includes(norm(search)),
+      (!term || searchable.get(r.id)?.includes(term)),
   );
+  const visible = contacts
+    ? segmentRows(filtered, scores, segment, sort)
+    : filtered;
+  const available =
+    write && contacts
+      ? visible.slice(0, limit).filter((r) => scores.get(r.id)?.eligible)
+      : [];
+  const selectable = new Set(available.map((r) => r.id));
+  const chosen = available.filter((r) => selected.includes(r.id));
+  function plan(due: string) {
+    if (pending || !chosen.length || !write || due < d) return;
+    const followups = chosen.map((r): Row => ({
+      id: id(),
+      kind: "Tâches",
+      name: "Relancer · " + r.name,
+      owner: r.owner,
+      link: r.id,
+      created: d,
+      due,
+      history: [
+        { date: d, type: "Création", text: "Relance planifiée", actor: self },
+      ],
+    }));
+    void commit({ ...s, rows: [...followups, ...s.rows] }, () => {
+      pick([]);
+      J(
+        chosen.length +
+          " relance" +
+          (chosen.length > 1 ? "s planifiées" : " planifiée"),
+      );
+    });
+  }
   function show(r: Row) {
     close();
     V(r.id);
   }
   const pressedCard = useRef<string | null>(null);
-  function line(r: Row) {
+  function line(r: Row, list = false) {
+    const score = list === true && contacts ? scores.get(r.id) : undefined;
     const parent = by(r.link),
       task = r.kind === "Tâches";
     return (
@@ -488,6 +567,24 @@ export default function App({
           e.dataTransfer.effectAllowed = "move";
         }}
       >
+        {score && selectable.has(r.id) && (
+          <input
+            type="checkbox"
+            disabled={
+              pending || (chosen.length >= 50 && !selected.includes(r.id))
+            }
+            title="50 contacts maximum par lot"
+            aria-label={"Sélectionner " + r.name}
+            checked={selected.includes(r.id)}
+            onChange={(e) =>
+              pick(
+                e.target.checked
+                  ? [...selected, r.id]
+                  : selected.filter((x) => x !== r.id),
+              )
+            }
+          />
+        )}
         {task ? (
           <button
             disabled={!write || pending}
@@ -504,6 +601,17 @@ export default function App({
         )}
         <button className="grow" onClick={() => show(r)}>
           <strong>{r.name}</strong>
+          {score && (
+            <small className="leadMeta">
+              {score.blocked
+                ? "Opposition"
+                : score.heat +
+                  " · " +
+                  score.score +
+                  "/100" +
+                  (score.scheduled ? " · Tâche ouverte" : "")}
+            </small>
+          )}
           <small>
             {[
               r.time,
@@ -577,7 +685,11 @@ export default function App({
   }
   const imported: Row[] = [];
   const seen = new Set(
-    s.rows.filter((r) => r.kind === kind).map((r) => norm(r.email || r.name)),
+    csv.length
+      ? s.rows
+          .filter((r) => r.kind === kind)
+          .map((r) => norm(r.email || r.name))
+      : [],
   );
   const results = csv
     .slice(1)
@@ -635,14 +747,18 @@ export default function App({
       r.done &&
       r.history.some((h) => h.date.startsWith(d) && h.text === "Terminée"),
   ).length;
-  const hits = rows
-    .filter((r) =>
-      norm(
-        [r.name, r.tag, r.phone, r.email, by(r.link)?.name].join(" "),
-      ).includes(norm(query)),
-    )
-    .slice(0, 8);
-  const matches = manage && page === 1 ? matchOrganizations(s.rows, d) : null;
+  const hits: Row[] = [];
+  if (modal === "find") {
+    const phrase = norm(query.trim());
+    for (const r of rows) {
+      if (searchable.get(r.id)?.includes(phrase)) hits.push(r);
+      if (hits.length === 8) break;
+    }
+  }
+  const matches = useMemo(
+    () => (manage && page === 1 ? matchOrganizations(s.rows, d) : null),
+    [manage, page, s, d],
+  );
   const upload =
     modal === "csv" ? matchOrganizations([...imported, ...s.rows], d) : null;
   const popup = !!(edit || active || modal);
@@ -651,7 +767,12 @@ export default function App({
     minute: "2-digit",
     timeZone: s.zone,
   });
-  const alerts = notices(team ? { ...s, seenAlerts: seenTeam } : s, d, clock);
+  const alerts = [
+    ...useMemo(
+      () => notices(team ? { ...s, seenAlerts: seenTeam } : s, d, clock),
+      [team, s, seenTeam, d, clock],
+    ),
+  ];
   if (team && user)
     for (const r of rows)
       for (const event of r.history) {
@@ -977,7 +1098,7 @@ export default function App({
                       <h3>
                         {i ? "Aujourd’hui" : "En retard"} · {group.length}
                       </h3>
-                      {group.slice(0, 5).map(line)}
+                      {group.slice(0, 5).map((r) => line(r))}
                     </div>
                   ) : null,
                 )}
@@ -1258,12 +1379,18 @@ export default function App({
               <input
                 placeholder="Rechercher…"
                 value={search}
-                onChange={(e) => Q(e.target.value)}
+                onChange={(e) => {
+                  resetList();
+                  Q(e.target.value);
+                }}
               />
               <select
                 aria-label="Responsable"
                 value={owner}
-                onChange={(e) => O(e.target.value)}
+                onChange={(e) => {
+                  resetList();
+                  O(e.target.value);
+                }}
               >
                 <option value="">Tous les responsables</option>
                 {[...new Set(rows.map((r) => r.owner))].map((x) => (
@@ -1271,7 +1398,14 @@ export default function App({
                 ))}
               </select>
               {!filter && (
-                <button onClick={() => F("Archives")}>Archives</button>
+                <button
+                  onClick={() => {
+                    resetList();
+                    F("Archives");
+                  }}
+                >
+                  Archives
+                </button>
               )}
               {filter && (
                 <button onClick={() => F("")}>
@@ -1341,6 +1475,28 @@ export default function App({
                 </>
               )}
             </div>
+            {contacts && (
+              <Segments
+                key={indexKey}
+                storage={indexKey}
+                view={{ segment, sort, search, owner }}
+                apply={(v) => {
+                  resetList();
+                  segmentTo(v.segment);
+                  sortTo(v.sort);
+                  Q(v.search);
+                  O(v.owner);
+                }}
+                count={visible.length}
+                day={d}
+                chosen={chosen.length}
+                select={(all) => pick(all ? [...selectable].slice(0, 50) : [])}
+                plan={plan}
+                pending={pending}
+                write={write}
+                eligible={Math.min(50, available.length)}
+              />
+            )}
             {!!matches?.count && (
               <div className="toolbar">
                 <button
@@ -1386,13 +1542,13 @@ export default function App({
                     <h3>
                       {name} · {visible.filter((r) => r.stage === i).length}
                     </h3>
-                    {visible.filter((r) => r.stage === i).map(line)}
+                    {visible.filter((r) => r.stage === i).map((r) => line(r))}
                   </article>
                 ))}
               </div>
             ) : (
               <>
-                {visible.slice(0, limit).map(line)}
+                {visible.slice(0, limit).map((r) => line(r, true))}
                 {visible.length > limit && (
                   <button onClick={() => L(limit + 50)}>Afficher plus</button>
                 )}
@@ -1593,13 +1749,13 @@ export default function App({
                       .sort((a, b) =>
                         (a.due || "z").localeCompare(b.due || "z"),
                       )
-                      .map(line)}
+                      .map((r) => line(r))}
                     {!rows.some((r) => r.link === active.id) && (
                       <p>Aucune tâche</p>
                     )}
                   </section>
                 ) : (
-                  rows.filter((r) => r.link === active.id).map(line)
+                  rows.filter((r) => r.link === active.id).map((r) => line(r))
                 )}
                 {manage && !active.archived && active.kind === "Dossiers" && (
                   <Documents

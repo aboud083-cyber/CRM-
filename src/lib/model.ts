@@ -89,16 +89,16 @@ export function summary(s: Space, d: string) {
   );
   const overdue = tasks.filter((t) => t.due && t.due < d);
   const due = tasks.filter((t) => t.due === d);
-  const missing = open.filter(
-    (r) => !tasks.some((t) => t.link === r.id && t.due),
-  );
+  const planned = new Set(tasks.filter((t) => t.due).map((t) => t.link));
+  const late = new Set(overdue.map((t) => t.link));
+  const missing = open.filter((r) => !planned.has(r.id));
   function priority(r: Row) {
     const last =
       r.history
         .find((h) => ["Appel", "Message", "Rendez-vous"].includes(h.type))
         ?.date.slice(0, 10) || r.created;
     const flags = [
-      overdue.some((t) => t.link === r.id),
+      late.has(r.id),
       r.due && r.due >= d && r.due <= shift(d, 7),
       last <= shift(d, -14),
       r.high,

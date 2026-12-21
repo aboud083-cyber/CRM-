@@ -396,3 +396,43 @@ for (const width of [390, 1440])
     await click("Enregistrer");
     await expect(page.locator("dialog")).toHaveCount(0);
   });
+
+for (const width of [390, 1440])
+  test("Vues et relances " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const btn = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    async function contacts() {
+      if (width === 390) await page.locator(".mobile").click();
+      await btn("Contacts").click();
+    }
+    await contacts();
+    await page.getByLabel("Trier les contacts").selectOption("score");
+    await btn("À relancer").click();
+    await page.locator(".toolbar input[placeholder]").fill("ines");
+    await expect(page.locator(".line strong")).toHaveText("Inès Robert");
+    await btn("Enregistrer la vue").click();
+    await page.getByPlaceholder("Nom de la vue").fill("Suivi client");
+    await btn("Sauvegarder").click();
+    await page.reload();
+    await contacts();
+    await page.screenshot({
+      animations: "disabled",
+      path: "/tmp/contacts-" + width + ".png",
+    });
+    await btn("Suivi client").click();
+    await expect(page.locator(".line strong")).toHaveText("Inès Robert");
+    await expect(page.getByLabel("Trier les contacts")).toHaveValue("score");
+    await page.locator(".toolbar input[placeholder]").fill("");
+    await page.getByLabel("Sélectionner Camille Laurent").check();
+    await page.getByLabel("Sélectionner Hugo Martin").check();
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
+    await btn("Créer 2 tâches de relance").click();
+    await expect(page.getByText("2 relances planifiées")).toBeVisible();
+    await expect(page.getByLabel("Sélectionner Hugo Martin")).toHaveCount(0);
+    await btn("Tous").click();
+    await expect(page.getByText(/Tâche ouverte/)).toHaveCount(2);
+    await page.getByLabel("Supprimer la vue Suivi client").click();
+    await expect(btn("Suivi client")).toHaveCount(0);
+  });

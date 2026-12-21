@@ -1606,3 +1606,15 @@ body:not(.day) [data-accent]{background:var(--bg);min-height:100vh}
 @media(max-width:600px){.trackRow{grid-template-columns:135px minmax(0,1fr)}.planning .switches strong{font-size:11px}.trackLabel button{font-size:11px}}
 .projectViews{gap:4px;padding:4px;background:var(--glass);border-radius:14px}
 .projectViews button[aria-pressed=true]{color:var(--panel);background:var(--hot)}
+
+.segments {margin:16px 0 20px;display:grid;gap:12px}
+.segmentRow,.savedView {display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.segmentRow strong {font-size:13px;color:var(--muted);margin:0 auto 0 6px}
+.segmentRow button,.segmentRow select,.segmentRow input {font-size:13px;min-height:38px;padding:8px 12px;width:auto}
+.segmentRow button[aria-pressed=true],.savedView {background:color-mix(in srgb,var(--hot) 10%,transparent);border-radius:12px;color:var(--hot)}
+.savedView {gap:0}
+.savedView button {border:none}
+.segmentRow.batch {border-top:1px solid color-mix(in srgb,currentColor 12%,transparent);padding-top:10px}
+.line small.leadMeta {color:var(--hot);font-weight:600}
+.line input[type=checkbox]{width:17px;height:17px;accent-color:var(--hot);flex-shrink:0}
+@media(max-width:600px){.segments .segmentRow button,.segments .segmentRow select{font-size:12px;padding:7px 9px}.segments .segmentRow strong{margin-right:0}.line:has(.leadMeta) .avatar{display:none}}

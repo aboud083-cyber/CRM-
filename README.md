@@ -169,3 +169,11 @@ Dans une fiche projet ou tâche, enregistrer une durée manuelle ou démarrer pu
 Après 008, appliquer [009_finance.sql](supabase/migrations/009_finance.sql) dans Supabase SQL Editor puis recharger les sessions ouvertes. Seuls les administrateurs et responsables reçoivent les montants, devis, factures, objectifs et seuils financiers. La fonction filtre les événements PDF, les paiements et les modifications contenant « Montant · ». Après une modification par un collaborateur, les événements masqués sont conservés à la fin de l’historique. Éviter les montants dans les textes libres des fiches partagées.
 
 Pour vérifier la récupération, utiliser un compte de test externe. Dans Supabase Authentication, vérifier le SMTP et autoriser l’URL exacte du site avec le slash final. Demander un lien via « Mot de passe oublié ? », ouvrir le dernier e-mail, définir un mot de passe puis tester la reconnexion. Le délai de 60 secondes dans le formulaire complète les quotas du fournisseur. Les tests navigateur simulent le transport des e-mails.
+
+### Vues et relances dans Contacts
+
+La liste affiche la température du contact et le score calculé par Prospection. Le tri par ancienneté utilise la date de création en l’absence d’échange. « Inactifs » reprend le seuil de l’espace ou 30 jours par défaut. « À relancer » propose les contacts sans opposition directe ou héritée et sans tâche ouverte directement liée au contact, parmi les données accessibles au compte.
+
+Une vue conserve la recherche, le responsable, le segment et le tri dans ce navigateur pour le compte, l’espace et le rôle actifs. Les résultats se mettent à jour avec les fiches. Pour sauvegarder une vue sur un ordinateur partagé, éviter les données sensibles dans les recherches.
+
+Cocher jusqu’à 50 contacts affichés, choisir la date puis valider. Chaque tâche reprend le responsable du contact et paraît dans le calendrier. Aucun message n’est envoyé. Les tâches terminées ou archivées libèrent le contact pour une autre relance.
