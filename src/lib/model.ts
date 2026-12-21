@@ -30,6 +30,7 @@ export type Row = {
     seconds?: number;
     mention?: string;
     eventId?: string;
+    alreadyCustomer?: boolean;
     subject?: string;
     date: string;
     text: string;

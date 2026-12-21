@@ -1,3 +1,4 @@
+import { Marketing } from "./Marketing";
 import { Customer, Support } from "./Client";
 import { statusOf } from "./lib/client";
 import { Gantt, Work } from "./Planning";
@@ -19,7 +20,13 @@ import {
 import { Documents, Compose, Messages, type Remote } from "./Tools";
 import { Finance } from "./Finance";
 import { Wallet, Mail, UsersRound } from "lucide-react";
-import { ListFilter, Bell, Headphones, Workflow } from "lucide-react";
+import {
+  ListFilter,
+  Bell,
+  Headphones,
+  Megaphone,
+  Workflow,
+} from "lucide-react";
 import { Pilot, Brief, Inbox } from "./Pilot";
 import { Flows } from "./Flows";
 import { runFlows } from "./lib/flows";
@@ -82,6 +89,7 @@ const pages = [
   "Activité",
   "Automatisations",
   "Tickets",
+  "Marketing",
 ];
 const icons = [
   LayoutDashboard,
@@ -102,6 +110,7 @@ const icons = [
   History,
   Workflow,
   Headphones,
+  Megaphone,
 ];
 const date = (d: string, full = false) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("fr-FR", {
@@ -894,12 +903,12 @@ export default function App({
           </label>
         )}
         <nav>
-          {[0, 3, 4, 6, 8, 13, 1, 2, 11, 17, 16, 7, 14, 12, 10, 15, 5]
+          {[0, 3, 4, 6, 8, 13, 18, 1, 2, 11, 17, 16, 7, 14, 12, 10, 15, 5]
             .filter(
               (i) =>
                 (!developer || [0, 3, 4, 6, 5].includes(i)) &&
                 (![7, 12, 14].includes(i) || manage) &&
-                (i !== 16 || admin) &&
+                (![16, 18].includes(i) || admin) &&
                 (i !== 8 || write),
             )
             .map((i) => {
@@ -1174,6 +1183,18 @@ export default function App({
           </>
         ) : page === 13 ? (
           <Prospects s={s} day={d} show={show} />
+        ) : page === 18 && admin ? (
+          <Marketing
+            key={team?.id || index}
+            db={db}
+            workspace={team ? "team:" + team.id : "private:" + index}
+            s={s}
+            day={d}
+            self={self}
+            save={commit}
+            pending={pending}
+            show={show}
+          />
         ) : page === 17 && !developer ? (
           <Support
             key={team?.id || index}

@@ -1,3 +1,4 @@
+import { PublicForm } from "./Marketing";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
@@ -198,4 +199,7 @@ function Root() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<Root />);
+const formId = new URLSearchParams(location.search).get("form");
+createRoot(document.getElementById("root")!).render(
+  formId === null ? <Root /> : <PublicForm db={db} id={formId} />,
+);

@@ -337,6 +337,88 @@ assert.deepEqual(preserved.bills, project.bills);
 assert.deepEqual(preserved.history, project.history);
 await call(1, "role", { id: uid(6), role: "reader" });
 console.log("Protection financière vérifiée");
+await pg.exec("reset role");
+const marketing = fs.readFileSync(
+  "supabase/migrations/010_marketing.sql",
+  "utf8",
+);
+await pg.exec(marketing);
+await pg.exec(marketing);
+await pg.exec("set role authenticated");
+async function campaign(n, op, args = {}, workspace = "private:0") {
+  await pg.exec("set test.uid='" + uid(n) + "'");
+  return (
+    await pg.query("select public.sawda_marketing($1,$2,$3) result", [
+      op,
+      workspace,
+      JSON.stringify(args),
+    ])
+  ).rows[0].result;
+}
+const config = {
+  title: "Essai",
+  publisher: "Studio",
+  description: "Démo",
+  steps: [{ action: "Appeler", delay: 1 }],
+};
+const [campaign1] = await campaign(1, "create", config);
+const cid = campaign1.id;
+await assert.rejects(
+  campaign(1, "create", { ...config, steps: [{ action: "", delay: -1 }] }),
+);
+assert.deepEqual(await campaign(2, "list"), []);
+await assert.rejects(
+  campaign(2, "toggle", { id: cid, active: false }),
+  /introuvable/,
+);
+await campaign(1, "create", config, "team:" + team);
+await assert.rejects(campaign(6, "list", {}, "team:" + team), /Administration/);
+const submission = {
+  name: "Test",
+  email: "TEST@example.org",
+  consent: true,
+  message: "Bonjour",
+};
+async function submit(entry = null) {
+  return (
+    await pg.query("select public.sawda_form($1,$2) result", [
+      cid,
+      entry && JSON.stringify(entry),
+    ])
+  ).rows[0].result;
+}
+await pg.exec("reset role;set role anon");
+await assert.rejects(pg.query("select * from voltane.inquiries"), /permission/);
+await assert.rejects(
+  pg.query("select public.sawda_marketing('list','private:0')"),
+  /permission/,
+);
+assert.deepEqual(await submit(), {
+  title: "Essai",
+  publisher: "Studio",
+  description: "Démo",
+});
+await assert.rejects(submit({ ...submission, consent: false }), /invalides/);
+await assert.rejects(submit({ ...submission, email: "invalid" }), /invalides/);
+await submit({ ...submission, website: "trap", email: "spam@example.org" });
+await submit(submission);
+await submit({ ...submission, email: "test@example.org" });
+await pg.exec("reset role;set role authenticated");
+const [inbound] = await campaign(1, "list");
+assert.equal(inbound.received, 1);
+assert.equal(inbound.inbox.length, 1);
+assert.equal(inbound.inbox[0].email, "test@example.org");
+await campaign(1, "dismiss", { id: cid, lead: inbound.inbox[0].id });
+assert.equal((await campaign(1, "list"))[0].inbox.length, 0);
+for (let i = 0; i < 50; i++)
+  await submit({ ...submission, email: "lead" + i + "@example.net" });
+await assert.rejects(submit(submission), /Limite/);
+await campaign(1, "toggle", { id: cid, active: false });
+await assert.rejects(submit(submission), /indisponible/);
+await campaign(1, "delete", { id: cid });
+console.log(
+  "Campagnes, isolation, consentement et formulaires publics vérifiés",
+);
 if (process.argv.includes("--browser"))
   await (await import("./team-browser.mjs")).testBrowser(pg, uid);
 await pg.close();

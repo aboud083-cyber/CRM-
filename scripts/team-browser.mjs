@@ -24,7 +24,7 @@ export async function testBrowser(pg, uid) {
   });
   const click = (p, name) =>
     p.getByRole("button", { name, exact: true }).click();
-  async function login(n) {
+  async function login(n, formLink) {
     const p = await b.newPage();
     p.setDefaultTimeout(5000);
     p.on("pageerror", (e) => console.error(e.message));
@@ -106,6 +106,8 @@ export async function testBrowser(pg, uid) {
       if (path === "/rest/v1/private_crm") return r.fulfill({ json: [] });
       if (
         [
+          "/rest/v1/rpc/sawda_marketing",
+          "/rest/v1/rpc/sawda_form",
           "/rest/v1/rpc/voltane_team",
           "/rest/v1/rpc/sawda_portal",
           "/rest/v1/rpc/sawda_status",
@@ -115,6 +117,23 @@ export async function testBrowser(pg, uid) {
         try {
           const json = await pg.transaction(async (tx) => {
             await tx.exec("set local test.uid='" + uid(n) + "'");
+            const { workspace, form_id, entry } = r.request().postDataJSON();
+            if (path.endsWith("sawda_marketing"))
+              return (
+                await tx.query(
+                  "select public.sawda_marketing($1,$2,$3) result",
+                  [op, workspace, JSON.stringify(args)],
+                )
+              ).rows[0].result;
+            if (path.endsWith("sawda_form")) {
+              await tx.exec("set local role anon");
+              return (
+                await tx.query("select public.sawda_form($1,$2) result", [
+                  form_id,
+                  entry ? JSON.stringify(entry) : null,
+                ])
+              ).rows[0].result;
+            }
             if (path.endsWith("sawda_status"))
               return (await tx.query("select public.sawda_status() result"))
                 .rows[0].result;
@@ -135,6 +154,10 @@ export async function testBrowser(pg, uid) {
       }
       return r.abort();
     });
+    if (formLink) {
+      await p.goto(formLink);
+      return p;
+    }
     await p.goto("http://localhost/?utm_source=linkedin");
     if (n === 1) {
       await click(p, "Essayer gratuitement");
@@ -284,6 +307,7 @@ export async function testBrowser(pg, uid) {
       await reader.getByRole("button", { name: "Automatisations" }).count(),
       0,
     );
+    assert.equal(await reader.locator("nav").getByText("Marketing").count(), 0);
     await click(admin, "Automatisations");
     await click(admin, "Nouvelle règle");
     await admin
@@ -356,7 +380,7 @@ export async function testBrowser(pg, uid) {
       await dev
         .locator("nav")
         .getByText(
-          /Équipes|Finances|Performance|Abonnement|Pilotage|Automatisations|Tickets/,
+          /Équipes|Finances|Performance|Abonnement|Pilotage|Automatisations|Tickets|Marketing/,
         )
         .count(),
       0,
@@ -367,6 +391,56 @@ export async function testBrowser(pg, uid) {
     await dev.locator("dialog").waitFor({ state: "hidden" });
     await click(dev, "Tâches");
     await dev.getByText("Validation technique", { exact: true }).waitFor();
+    assert.equal(await reader.locator("nav").getByText("Marketing").count(), 1);
+    await click(admin, "Marketing");
+    await click(admin, "Nouvelle campagne");
+    await admin
+      .getByLabel("Titre de la campagne")
+      .fill("Demander une démonstration");
+    await admin.getByLabel("Organisme qui recueille").fill("Atelier Horizon");
+    await admin
+      .getByLabel("Présentation et")
+      .fill(
+        "Découvrez nos services. Notre équipe vous répondra sous 48 heures.",
+      );
+    await click(admin, "Publier le formulaire");
+    const link = await admin
+      .getByRole("link", { name: /Ouvrir le formulaire/ })
+      .getAttribute("href");
+    const visitor = await login(0, link);
+    await visitor.setViewportSize({ width: 390, height: 900 });
+    await visitor.getByLabel("Nom complet").fill("Lina Martin");
+    await visitor.getByLabel("E-mail").fill("lina@example.org");
+    await visitor
+      .getByLabel("Votre demande")
+      .fill("Je souhaite organiser une démonstration.");
+    await visitor.getByRole("checkbox").check();
+    await visitor.screenshot({
+      path: "/tmp/marketing-mobile.png",
+      animations: "disabled",
+      fullPage: true,
+    });
+    await click(visitor, "Envoyer ma demande");
+    await visitor.getByText(/Merci, votre demande/).waitFor();
+    await click(admin, "Actualiser");
+    await admin.getByLabel(/Planifier les 2 étapes/).check();
+    await admin.setViewportSize({ width: 1440, height: 1140 });
+    await admin.evaluate(() => window.scrollTo(0, 0));
+    await admin.screenshot({
+      path: "/tmp/marketing.png",
+      animations: "disabled",
+      fullPage: true,
+    });
+    await click(admin, "Créer le contact");
+    await admin.getByText(/Suivi · 0 \/ 2 tâches/).waitFor();
+    await admin.locator(".inquiry").waitFor({ state: "detached" });
+    await click(admin, "Contacts");
+    await admin.getByText("Lina Martin", { exact: true }).click();
+    await admin
+      .locator(".customer")
+      .getByText(/Répondre à la demande/)
+      .waitFor();
+    console.log("Formulaire anonyme, import et séquence vérifiés");
     console.log("Deux sessions et séparation privé/partagé vérifiées");
   } finally {
     await b.close();

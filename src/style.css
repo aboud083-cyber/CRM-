@@ -1661,3 +1661,22 @@ body:not(.day) [data-accent]{background:var(--bg);min-height:100vh}
 .cxItem progress{height:5px}
 .projection .cxItem span{flex:1}
 @media(max-width:600px){.support .flowRule button{width:100%}.customer{padding:11px}.projection .tiles{grid-template-columns:1fr}.projection .slip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}}
+
+.publicLead{margin:0 auto;width:min(100%,620px);padding:clamp(16px,5vw,56px) 16px;min-height:100vh;overflow-wrap:anywhere}
+.publicLead section{padding:clamp(20px,4vw,36px);border:1px solid var(--edge);background:var(--panel);border-radius:24px}
+.publicLead h1{line-height:1.15;font-size:clamp(26px,4vw,36px);margin:14px 0}
+.publicLead small,.marketing a{color:var(--hot);font-weight:700}
+.publicLead form,.marketing form.inquiry{display:grid;gap:14px;width:100%;max-width:none}
+.publicLead .leadTrap{position:absolute;left:-10000px;width:1px;height:1px}
+.publicLead label,.marketing label{display:grid;gap:6px;min-width:0}
+.publicLead .leadCheck,.marketing .leadCheck{display:flex;align-items:flex-start;gap:10px;font-size:14px}
+.leadCheck input{accent-color:var(--hot);flex:none}
+.marketing .sequenceStep{display:grid;grid-template-columns:minmax(0,1fr) 85px auto;align-items:end;gap:8px;margin:12px 0}
+.marketing .slip strong{display:block;font-size:22px}
+.marketing .inquiry{border-top:1px solid var(--edge);padding:16px 0}
+.marketing p,.publicLead p{white-space:pre-wrap;overflow-wrap:anywhere}
+.marketing .switches,.marketing .segmentRow{flex-wrap:wrap;margin:15px 0}
+.marketing section{min-width:0;overflow-wrap:anywhere}
+.marketing .switches button{white-space:normal;overflow-wrap:anywhere}
+.marketing .flowGrid label{margin-bottom:12px}
+.marketing .flowGrid .flowTop{margin-top:16px}
