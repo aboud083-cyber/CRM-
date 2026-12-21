@@ -1936,16 +1936,18 @@ export default function App({
                             max={d}
                           />
                         </label>
-                        <label>
-                          Montant ({s.currency})
-                          <input
-                            type="number"
-                            step=".01"
-                            min="0"
-                            name="amount"
-                            defaultValue={edit.amount}
-                          />
-                        </label>
+                        {manage && (
+                          <label>
+                            Montant ({s.currency})
+                            <input
+                              type="number"
+                              step=".01"
+                              min="0"
+                              name="amount"
+                              defaultValue={edit.amount}
+                            />
+                          </label>
+                        )}
                         <label>
                           <input
                             name="high"

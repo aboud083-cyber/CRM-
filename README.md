@@ -163,3 +163,9 @@ Après les migrations 001 à 007, exécuter [008_planning.sql](supabase/migratio
 Dans Projets → Gantt, choisir 7, 14 ou 28 jours et sélectionner un projet. Ouvrir une barre puis Modifier pour changer les dates. Les tâches sans projet restent dans Tâches et Calendrier. Un clic sur une période hors écran recentre le planning.
 
 Dans une fiche projet ou tâche, enregistrer une durée manuelle ou démarrer puis arrêter le chronomètre sur le même navigateur. Pour un commentaire partagé, sélectionner un membre autorisé ou le groupe des responsables. Les mentions apparaissent dans Notifications après synchronisation. Elles ne donnent aucun droit supplémentaire. Consulter [la revue technique](AUDIT.md) pour les limites du pilote.
+
+### Confidentialité des équipes
+
+Après 008, appliquer [009_finance.sql](supabase/migrations/009_finance.sql) dans Supabase SQL Editor puis recharger les sessions ouvertes. Seuls les administrateurs et responsables reçoivent les montants, devis, factures, objectifs et seuils financiers. La fonction filtre les événements PDF, les paiements et les modifications contenant « Montant · ». Après une modification par un collaborateur, les événements masqués sont conservés à la fin de l’historique. Éviter les montants dans les textes libres des fiches partagées.
+
+Pour vérifier la récupération, utiliser un compte de test externe. Dans Supabase Authentication, vérifier le SMTP et autoriser l’URL exacte du site avec le slash final. Demander un lien via « Mot de passe oublié ? », ouvrir le dernier e-mail, définir un mot de passe puis tester la reconnexion. Le délai de 60 secondes dans le formulaire complète les quotas du fournisseur. Les tests navigateur simulent le transport des e-mails.

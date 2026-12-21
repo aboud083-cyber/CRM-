@@ -288,6 +288,55 @@ assert.equal(
   "2026-03-04",
 );
 console.log("Codes privés, rotation et planning développeur vérifiés");
+await pg.exec("reset role");
+const finance = fs.readFileSync("supabase/migrations/009_finance.sql", "utf8");
+await pg.exec(finance);
+await pg.exec(finance);
+await pg.exec("set role authenticated");
+const before = await call(1, "load");
+const project = before.doc.rows.find((r) => r.id === "p");
+project.history.push(
+  ...["Paiement", "PDF", "Modification"].map((type) => ({
+    type,
+    date: "2026-03-01",
+    text: type === "Modification" ? "Montant · 400 → 2450" : "secret",
+  })),
+);
+before.doc.bigDeal = 12345;
+await call(1, "save", before);
+for (const n of [6, 3]) {
+  const view = await call(n, "load");
+  assert.equal(view.doc.bigDeal, undefined);
+  assert.doesNotMatch(JSON.stringify(view.doc), /secret|2450/);
+}
+assert.equal(
+  (await call(4, "load")).doc.rows.find((r) => r.id === "p").amount,
+  2450,
+);
+await call(1, "role", { id: uid(6), role: "agent" });
+const assign = await call(1, "load");
+assign.doc.rows.find((r) => r.id === "p").owner = uid(6);
+await call(1, "save", assign);
+const agent = await call(6, "load");
+assert.doesNotMatch(JSON.stringify(agent.doc), /secret|2450|12345/);
+const row = agent.doc.rows.find((r) => r.id === "p");
+row.amount = 99;
+await assert.rejects(call(6, "save", agent), /financières/);
+delete row.amount;
+row.tag = "test";
+assert.doesNotMatch(
+  JSON.stringify(await call(6, "save", agent)),
+  /secret|2450|12345/,
+);
+const check = await call(1, "load");
+assert.equal(check.doc.bigDeal, 12345);
+const preserved = check.doc.rows.find((r) => r.id === "p");
+assert.equal(preserved.tag, "test");
+assert.equal(preserved.amount, 2450);
+assert.deepEqual(preserved.bills, project.bills);
+assert.deepEqual(preserved.history, project.history);
+await call(1, "role", { id: uid(6), role: "reader" });
+console.log("Protection financière vérifiée");
 if (process.argv.includes("--browser"))
   await (await import("./team-browser.mjs")).testBrowser(pg, uid);
 await pg.close();

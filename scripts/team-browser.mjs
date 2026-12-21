@@ -183,10 +183,17 @@ export async function testBrowser(pg, uid) {
           path: process.env.SAWDA_LOGIN_CAPTURE,
           animations: "disabled",
         });
+      await p.goto(
+        "http://localhost/?expired=1#error=access_denied&error_code=otp_expired",
+      );
+      await p.getByText(/Lien expiré ou déjà utilisé/).waitFor();
       await click(p, "Mot de passe oublié ?");
       await p.locator("[name=email]").fill("1@example.com");
       await click(p, "Envoyer le lien");
       await p.getByText(/Si ce compte existe/).waitFor();
+      assert.ok(
+        await p.getByRole("button", { name: /Envoyer le lien/ }).isDisabled(),
+      );
       await p.goto(
         "http://localhost/?test=1#access_token=test&refresh_token=test&expires_in=3600&token_type=bearer&type=recovery",
       );
@@ -299,7 +306,10 @@ export async function testBrowser(pg, uid) {
     );
     await click(reader, "Notifications");
     await reader.getByText(/Mention ·/).waitFor();
-    await reader.getByRole("button", { name: /Chantier commun/ }).first().click();
+    await reader
+      .getByRole("button", { name: /Chantier commun/ })
+      .first()
+      .click();
     await reader.getByText(/Réunion prévue vendredi/).waitFor();
     assert.equal(
       await reader.getByRole("button", { name: "Commenter" }).count(),

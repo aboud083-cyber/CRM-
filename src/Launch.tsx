@@ -142,6 +142,10 @@ function Prices({
     </div>
   );
 }
+// Capture the callback before Supabase consumes the URL fragment.
+const expiredLink = [location.search, location.hash.slice(1)].some(
+  (part) => new URLSearchParams(part).get("error_code") === "otp_expired",
+);
 export function Launch({
   db,
   enter,
@@ -159,12 +163,20 @@ export function Launch({
     return () => clearTimeout(timer);
   }, [wait]);
   const [view, V] = useState(
-      db && new URLSearchParams(location.search).has("confirmation")
-        ? "confirm"
-        : "home",
+      db && expiredLink
+        ? "login"
+        : db && new URLSearchParams(location.search).has("confirmation")
+          ? "confirm"
+          : "home",
     ),
     [busy, B] = useState(false),
-    [error, E] = useState(""),
+    [error, E] = useState(
+      db && expiredLink
+        ? t(
+            "Lien expiré ou déjà utilisé. Demandez un nouveau lien de confirmation ou de réinitialisation.|Expired or used link. Request a new confirmation or reset link.|Enlace caducado o usado. Solicita otro enlace.|Link expirado ou usado. Solicite outro.|انتهت صلاحية الرابط أو استُخدم. اطلب رابطًا جديدًا.",
+          )
+        : "",
+    ),
     [visible, S] = useState(false);
   const confirmEmail = view === "confirm",
     signup = view === "signup",
@@ -339,7 +351,8 @@ export function Launch({
                 key={view}
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (!db || busy || (confirmEmail && wait > 0)) return;
+                  if (!db || busy || ((confirmEmail || forgot) && wait > 0))
+                    return;
                   const f = new FormData(e.currentTarget),
                     email = String(f.get("email")).trim(),
                     password = String(f.get("password"));
@@ -387,13 +400,14 @@ export function Launch({
                       )
                         go("confirm");
                       else E(problem(result.error));
-                    } else if (forgot)
+                    } else if (forgot) {
+                      count(60);
                       E(
                         t(
-                          "Si ce compte existe, un lien a été envoyé.|If the account exists, a link has been sent.|Si la cuenta existe, recibirás un enlace.|Se a conta existe, um link foi enviado.|إذا كان الحساب موجودًا، فقد أرسلنا رابطًا.",
+                          "Si ce compte existe, vérifiez votre boîte de réception et vos spams. Utilisez le lien le plus récent.|If the account exists, a link has been sent.|Si la cuenta existe, recibirás un enlace.|Se a conta existe, um link foi enviado.|إذا كان الحساب موجودًا، فقد أرسلنا رابطًا.",
                         ),
                       );
-                    else if (
+                    } else if (
                       signup &&
                       !("session" in result.data && result.data.session)
                     ) {
@@ -471,7 +485,7 @@ export function Launch({
                 )}
                 <button
                   className="gold"
-                  disabled={busy || (confirmEmail && wait > 0)}
+                  disabled={busy || ((confirmEmail || forgot) && wait > 0)}
                 >
                   {t(
                     confirmEmail
@@ -482,7 +496,7 @@ export function Launch({
                           ? create
                           : login,
                   )}
-                  {confirmEmail && wait > 0 ? (
+                  {(confirmEmail || forgot) && wait > 0 ? (
                     " (" + wait + " s)"
                   ) : (
                     <ArrowRight />
