@@ -375,12 +375,6 @@ export function Launch({
                             options: {
                               emailRedirectTo: redirectTo,
                               data: {
-                                signup_source:
-                                  new URLSearchParams(location.search)
-                                    .get("utm_source")
-                                    ?.toLowerCase() === "linkedin"
-                                    ? "linkedin"
-                                    : undefined,
                                 full_name: String(f.get("name")).trim(),
                               },
                             },

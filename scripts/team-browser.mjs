@@ -85,7 +85,7 @@ export async function testBrowser(pg, uid) {
                   : "Unexpected failure",
             },
           });
-        assert.equal(r.request().postDataJSON().data.signup_source, "linkedin");
+        assert.equal(r.request().postDataJSON().data.signup_source, undefined);
         assert.equal(r.request().postDataJSON().data.full_name, "Client Test");
         return r.fulfill({ json: { id: uid(3), email: "3@example.com" } });
       }
@@ -203,7 +203,7 @@ export async function testBrowser(pg, uid) {
     if (n === 1) {
       await click(p, "Espace propriétaire");
       await p.getByText("tester@example.com", { exact: true }).waitFor();
-      await click(p, "LinkedIn");
+      await p.getByLabel("Rechercher par e-mail").fill("tester@example.com");
       await p.getByText("1 compte(s)", { exact: true }).waitFor();
       if (process.env.OWNER_CAPTURE)
         await p.screenshot({ path: process.env.OWNER_CAPTURE, fullPage: true });

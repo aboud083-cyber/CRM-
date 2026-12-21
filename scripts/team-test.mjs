@@ -192,6 +192,12 @@ insert into public.private_crm values (1);`);
 const ownerSql = fs.readFileSync("supabase/migrations/006_owner.sql", "utf8");
 await pg.exec(ownerSql);
 await pg.exec(ownerSql);
+const cleanup = fs.readFileSync(
+  "supabase/migrations/007_owner_cleanup.sql",
+  "utf8",
+);
+await pg.exec(cleanup);
+await pg.exec(cleanup);
 await pg.exec(
   `insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values ('${uid(6)}','tester@example.com',now()-interval '16 days','{"signup_source":"linkedin"}');set role authenticated`,
 );
@@ -210,7 +216,10 @@ const tester = { id: uid(6), days: 7 };
 await assert.rejects(portal(6, "list"), /Propriétaire/);
 await assert.rejects(portal(6, "gift", tester), /Propriétaire/);
 await assert.rejects(portal(1, "suspend", { id: uid(1) }), /invalide/);
-assert.equal((await portal(1, "list", { linkedin: true })).total, 1);
+const directory = await portal(1, "list", { search: "tester@example.com" });
+assert.equal(directory.total, 1);
+assert.equal("linkedin" in directory, false);
+assert.equal("linkedin" in directory.accounts[0], false);
 assert.equal((await status()).stats.expired, 1);
 await portal(1, "extend", tester);
 await portal(6, "visit");
@@ -234,7 +243,7 @@ await assert.rejects(upload("private/" + uid(3) + "/0/a/doc.pdf"));
 await portal(1, "resume", { id: uid(3) });
 assert.equal((await call(3, "load")).role, "developer");
 console.log(
-  "Accès propriétaire, LinkedIn, essais, cadeaux, retours et suspensions vérifiés",
+  "Accès propriétaire, essais, cadeaux, retours et suspensions vérifiés",
 );
 if (process.argv.includes("--browser"))
   await (await import("./team-browser.mjs")).testBrowser(pg, uid);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Copy, RefreshCw, Mail, Users } from "lucide-react";
+import { RefreshCw, Mail, Users } from "lucide-react";
 type Account = {
   id: string;
   email: string;
@@ -12,7 +12,6 @@ type Account = {
   deadline?: string;
   gift_until?: string;
   paid_until?: string;
-  linkedin: boolean;
   plan?: string;
 };
 type Message = {
@@ -25,7 +24,6 @@ type Message = {
 type Page = {
   accounts: Account[];
   total: number;
-  linkedin: number;
   week: number;
   returning: number;
   pending: number;
@@ -130,7 +128,6 @@ export function Owner({
     [mail, tab] = useState(false),
     [search, find] = useState(""),
     [state, filter] = useState(""),
-    [linkedin, source] = useState(false),
     [offset, move] = useState(0),
     [revision, reload] = useState(0),
     [busy, wait] = useState(false),
@@ -139,7 +136,6 @@ export function Owner({
     [notice, tell] = useState(""),
     [days, duration] = useState(14),
     [choice, choose] = useState<{ account: Account; op: Action }>();
-  const url = location.origin + "/?utm_source=linkedin";
   useEffect(() => {
     let valid = true;
     load(true);
@@ -150,7 +146,6 @@ export function Owner({
           portal(db, "list", {
             search: search.trim(),
             state,
-            linkedin,
             offset: mail ? 0 : offset,
           }),
           mail ? portal(db, "messages", { offset }) : null,
@@ -173,7 +168,7 @@ export function Owner({
       valid = false;
       clearTimeout(timer);
     };
-  }, [mail, offset, revision, search, state, linkedin, db]);
+  }, [mail, offset, revision, search, state, db]);
   function reset() {
     move(0);
     choose(undefined);
@@ -200,7 +195,7 @@ export function Owner({
     <div className="console">
       <div className="owner8">
         {[
-          ["Inscriptions LinkedIn", page?.linkedin],
+          ["Avis à lire", page?.pending],
           ["Visiteurs · 7 jours", page?.week],
           ["Visites sur plusieurs jours", page?.returning],
         ].map(([k, v]) => (
@@ -209,27 +204,6 @@ export function Owner({
             <h2>{v ?? "—"}</h2>
           </div>
         ))}
-      </div>
-      <div className="controls">
-        <input
-          readOnly
-          aria-label="Lien LinkedIn"
-          value={url}
-          onFocus={(e) => e.target.select()}
-        />
-        <button
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(url);
-              tell("Lien copié.");
-            } catch {
-              tell("Sélectionnez le lien pour le copier.");
-            }
-          }}
-        >
-          <Copy />
-          Copier le lien LinkedIn
-        </button>
       </div>
       <div className="controls">
         <button
@@ -296,15 +270,6 @@ export function Owner({
               <option key={x}>{x}</option>
             ))}
           </select>
-          <button
-            aria-pressed={linkedin}
-            onClick={() => {
-              reset();
-              source(!linkedin);
-            }}
-          >
-            LinkedIn
-          </button>
         </div>
       )}
       {error && <p role="alert">{error}</p>}
@@ -333,7 +298,6 @@ export function Owner({
             {page.accounts.map((a) => (
               <div className="entry" key={a.id}>
                 <strong>{a.email}</strong> <b>{a.state}</b>{" "}
-                {a.linkedin && "· LinkedIn"}
                 <p>
                   Inscription · {date(a.created_at)}　Connexion ·{" "}
                   {date(a.last_sign_in_at)}
